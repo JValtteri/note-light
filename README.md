@@ -39,7 +39,7 @@ Design and vocabulary: [docs/design/accounts-and-sharing.md](./docs/design/accou
 
 Run auto-setup
 ```
-curl -fsSL "https://raw.githubusercontent.com/JValtteri/note-light/refs/heads/main/setup.sh" | sh
+curl -fsSL "https://raw.githubusercontent.com/JValtteri/note-light/refs/heads/main/setup.sh" | bash
 ```
 
 ### Manual install
