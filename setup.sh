@@ -21,7 +21,7 @@ echo "update.sh"
 curl -O "https://raw.githubusercontent.com/JValtteri/note-light/refs/heads/main/update.sh"
 chmod +x update.sh
 echo "logo.png"
-curl -O "https://raw.githubusercontent.com/JValtteri/qure/note-light/heads/main/client/public/logo.png"
+curl -O "https://raw.githubusercontent.com/JValtteri/note-light/refs/heads/main/client/public/logo.png"
 
 echo -e "\n${yellow}Creating Dedicated User${no_color}"
 echo "name=$NUSER UID=$NUID : group=$NGROUPNAME GID=$NGID"
