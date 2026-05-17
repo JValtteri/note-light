@@ -1,3 +1,5 @@
+![](./client/public/logo.png)
+
 # Note-Light
 
 [![Docker Image Build](https://github.com/JValtteri/note-light/actions/workflows/build-docker-image.yml/badge.svg)](https://github.com/JValtteri/note-light/actions/workflows/build-docker-image.yml)
