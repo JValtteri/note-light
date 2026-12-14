@@ -6,7 +6,7 @@
 
 Fast, light weight notetaking web-app.
 
-Offline notes for quick personal notes, when you really need to write something down quickly.
+Local notes for quick personal notes, when you really need to write something down quickly.
 
 ### Intended primary use case is to use on a smart phone and "install" it, to use like an app.
 
@@ -15,10 +15,12 @@ Offline notes for quick personal notes, when you really need to write something 
 
 ## Planned features
 
-- [x] Offline note
-- [x] Multiple offline notes
-- [ ] Online notes (with registered users)
+- [x] Local note
+- [x] Multiple local notes
+- [ ] Online notes (invite-only accounts)
 - [ ] Shared notes with a share link
+
+The design for the unchecked features is in [docs/design/accounts-and-sharing.md](./docs/design/accounts-and-sharing.md). Accounts, online notes and sharing are **not implemented yet**: the server currently only serves the client.
 
 ## How to setup dev enviroment
 
@@ -47,26 +49,25 @@ curl -fsSL "https://raw.githubusercontent.com/JValtteri/note-light/refs/heads/ma
 note-light
  ├─ docker-compose.yml
  ├─ config.json
- ├─ notes      (auto-generated)
- │  └─ ...     (auto-generated)
+ ├─ db         (auto-generated; SQLite, planned)
  ├─ logo.png   (optional)
  └─ images     (optional)
     └─ ...
 ```
 
-**NOTE** container uses user `note` UID `10011`. Make sure the file permissions are approptiate.
+> The `db` directory will hold the SQLite database once online notes are implemented. The server persists no notes today.
 
-1. Copy [docker-compose.yml](../docker-compose.yml).
-1. Copy [config.json.example](../server/config.json.example) and rename it to `config.json`.
-1. [Configure](#configuring) as necessary
-1. Check [docker-compose.yml](../docker-compose.yml) as necessary:
+**NOTE** container uses user `note` UID `10011`. Make sure the file permissions are appropriate.
+
+1. Copy [docker-compose.yml](./docker-compose.yml).
+1. Copy [config.json.example](./server/config.json.example) and rename it to `config.json`.
+1. Configure it as described in the [backend documentation](./server/README.md#configure).
+1. Check [docker-compose.yml](./docker-compose.yml) as necessary:
     - image version
     - mount settings
     - port
 1. Run `docker compose up`
 1. Read the log output for any issues
-1. Copy the initial admin password from the logs
-1. Log in with the admin credentials and change the password.
 1. Press `D` to detach from server console
 
 You can check the logs at any time with
@@ -76,27 +77,17 @@ docker logs note-light
 
 ## How to Use
 
-You can use the app without loggin in. The notes in this case are saved in browser local storage and are available on the same device on the same browser.
+You can use the app without logging in. In that case notes are **Local notes**, saved in browser local storage and available on the same device and browser.
 
-**Warning!** Offline notes may be deleted if you reinstall your browser, delete browser data or change devices. Offline notes are not intended for long therm storage of importand data.
+**Warning!** Local notes may be deleted if you reinstall your browser, delete browser data or change devices. Local notes are not intended for long-term storage of important data.
+
+Accounts, online notes and sharing are designed but not implemented yet; see [the design](./docs/design/accounts-and-sharing.md). Until then the app is local-only.
 
 ## How to Administer
 
-**Registered users are not yet operational. I plan to get to it at some point.**
+**Accounts are not implemented yet.** The server does not create an `admin` account and persists no notes. The planned model — invite-only registration, a one-time setup link printed on startup when no admin exists, admin-assisted password resets and a recovery flag — is described in [the design](./docs/design/accounts-and-sharing.md).
 
-### Admin account
-
-If an `admin` account doesn't exist, a new `admin` account is created automatically on server start.
-
-**Check server log output for the `admin` credentials.**
-
-- Username is `admin`
-- Password is a random string of characters.
-
-**The password should be changed on first login.**
-
-> It is good policy to not share the `admin` account, but create individual accounts and promote them with the necessary roles. This way any policy violations can be tracked and offending accounts can be demoted or removed without affecting other administrators.
-
+The commands below are the current server operations.
 
 | Action | Command |
 | -- | -- |
