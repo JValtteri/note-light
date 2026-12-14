@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { dateAndTimeToPosix, posixToDateAndTime, posixToTime, validEmail } from '../utils/utils';
+import { base64, dateAndTimeToPosix, decode64, posixToDateAndTime, posixToTime } from '../utils/utils';
 
 describe("dateAndTimeToPosix", () => {
     test("make date", () => {
@@ -26,30 +26,21 @@ describe("posixToTime", () => {
     });
 });
 
-describe("validEmail", () => {
-    test("minimal valid", () => {
-        const email = "a@b.c";
-        expect(validEmail(email)).toEqual(true);
+describe("base64", () => {
+    test("encode text", () => {
+        expect(base64("ABC")).toEqual("QUJD");
     });
-    test("invalid domain", () => {
-        const email = "a@bc";
-        expect(validEmail(email)).toEqual(false);
+    test("encode utf-8 text", () => {
+        expect(base64("ä")).toEqual("w6Q=");
     });
-    test("invalid .. in domain", () => {
-        const email = "a@b..c";
-        expect(validEmail(email)).toEqual(false);
+});
+
+describe("decode64", () => {
+    test("decode text", () => {
+        expect(decode64("QUJD")).toEqual("ABC");
     });
-    test("invalid .. after domain", () => {
-        const email = "a@b.c..";
-        expect(validEmail(email)).toEqual(false);
-    });
-    test("missing local", () => {
-        const email = "@b.c";
-        expect(validEmail(email)).toEqual(false);
-    });
-    test("missing domain", () => {
-        const email = "a@";
-        expect(validEmail(email)).toEqual(false);
+    test("round-trip utf-8 text", () => {
+        expect(decode64(base64("Äö"))).toEqual("Äö");
     });
 });
 

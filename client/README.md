@@ -27,7 +27,7 @@ The frontend uses
 - `TypeScript`
 - `React`
 
-> Accounts and online/shared notes are designed but not implemented yet; see [the design](../docs/design/accounts-and-sharing.md). The existing test suite does not currently compile (`validEmail` was removed from `utils.ts`), so `npm run test` fails until that is fixed.
+> Accounts and online/shared notes are designed but not implemented yet; see [the design](../docs/design/accounts-and-sharing.md).
 
 As a prerequasite you need to install
 - `node` for npm

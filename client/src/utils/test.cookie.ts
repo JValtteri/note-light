@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-import {describe, expect, test} from '@jest/globals';
+import {afterEach, beforeEach, describe, expect, test} from '@jest/globals';
 import {setCookie, getCookie, ttl, clearCookie} from './cookie';
 
 
