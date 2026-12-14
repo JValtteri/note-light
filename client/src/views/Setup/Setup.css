@@ -1,0 +1,45 @@
+.setup-page {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 10vh;
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+.setup-card {
+    width: min(100%, 420px);
+    padding: 25px 30px;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+.setup-title {
+    font-size: 1.8em;
+    margin: 0 0 0.25em 0;
+}
+
+.setup-description {
+    margin: 0 0 1em 0;
+    color: var(--small-font-color);
+}
+
+.setup-form {
+    grid-template-columns: auto;
+}
+
+.setup-form input {
+    padding: 0.45em 0.6em;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.setup-error {
+    padding: 0.5em 0.75em;
+    border: 1px solid var(--warning-color);
+    border-radius: 8px;
+}
+
+.setup-form button {
+    justify-self: end;
+}

@@ -2,7 +2,7 @@
 [![Backend Tests](https://github.com/JValtteri/note-light/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/JValtteri/note-light/actions/workflows/backend-tests.yml)
 ![Backend Coverage](https://github.com/JValtteri/note-light/blob/badges/.badges/main/backend-coverage-badge.svg)
 
-> **Current status:** the API handlers are not implemented. The server only serves the static frontend. Accounts, online notes and sharing are designed in [docs/design/accounts-and-sharing.md](../docs/design/accounts-and-sharing.md); this README describes the code as it exists today.
+> **Current status:** first-admin setup, SQLite persistence and HttpOnly sessions are implemented. Login/logout, invites, password reset, online notes, note sync and sharing are designed in [docs/design/accounts-and-sharing.md](../docs/design/accounts-and-sharing.md) and are not implemented yet. This README describes the code as it exists today.
 
 ## Index
 
@@ -14,8 +14,8 @@
 - [Running dev server](#running-a-dev-server)
 - [Build the server](#build-the-server)
 - [Run the server](#run-the-server)
-- [Accounts and admin (planned)](#accounts-and-admin-planned)
-- [Data persistence (planned)](#data-persistence-planned)
+- [Accounts and admin](#accounts-and-admin)
+- [Data persistence](#data-persistence)
 
 #### See also:
 
@@ -39,27 +39,30 @@ A valid `config.json` is required to start the server, but no one key is mandato
 
 ```json
 {
-    "ORIGIN_URL": "localhost",
-    "SERVER_PORT": "8000",
+    "ORIGIN_URL": "http://localhost:8080",
+    "SERVER_PORT": "8080",
     "ENABLE_TLS": false,
     "CERT_FILE": "cert.pem",
-    "PRIVATE_KEY_FILE": "privkey.pem"
+    "PRIVATE_KEY_FILE": "privkey.pem",
+    "DB_FILE_NAME": "./db/note-light.db"
 }
 ```
 If a value is not present in config.json the server uses default value. Default values should be sufficient for most cases
 
 | Key | default | description |
 | :--: | :--: | -- |
-| `ORIGIN_URL` | `"localhost"` |  |
+| `ORIGIN_URL` | `"http://localhost:8080"` | Public base URL, used for the setup link printed in the log. Include the scheme. |
 | `SERVER_PORT` | `"8080"` | port the server is listening on |
 | `ENABLE_TLS` | `"false"` | Should the server use HTTPS |
 | `CERT_FILE` | `"cert.pem"` | Certificate file for use with HTTPS (optional) |
 | `PRIVATE_KEY_FILE` | `"privkey.pem"` | Private key file for use with HTTPS (optional) |
 | `SOURCE_DIR` | `"../client/dist"` | Directory where the frontend files are stored |
-| `DB_FILE_NAME` | `"./db/note-light.db"` | Reserved for the future SQLite database file. The server persists nothing today. |
-| `MIN_USERNAME_LENGTH` | `4` | Minimum allowed username length (design changes this to 3) |
-| `MIN_PASSWORD_LENGTH` | `8` | Minimum allowed password length (design changes this to 4) |
-| `MAX_SESSION_AGE` | `2592000` (30 d) | Maximum session cookie lifetime |
+| `DB_FILE_NAME` | `"./db/note-light.db"` | SQLite database file. Its directory must be writable. |
+| `MIN_USERNAME_LENGTH` / `MAX_USERNAME_LENGTH` | `3` / `32` | Username length limits after Unicode NFC normalization |
+| `MIN_PASSWORD_LENGTH` / `MAX_PASSWORD_LENGTH` | `4` / `120` | Password length limits |
+| `MAX_SESSION_AGE` | `2592000` (30 d) | Maximum session cookie lifetime in seconds |
+| `INVITE_TTL_HOURS` | `168` | Invite lifetime |
+| `RESET_TTL_MINUTES` | `60` | Password-reset link lifetime |
 
 ##### Advanced Server Settings
 
@@ -67,18 +70,20 @@ You should not need to modify these settings.
 
 | Key | default | description |
 | :--: | :--: | -- |
+| `HASH_MEMORY` | `19456` | Argon2id memory in KiB (OWASP minimum) |
+| `HASH_ITERATIONS` | `2` | Argon2id iterations (OWASP minimum) |
+| `HASH_PARALLELISM` | `1` | Argon2id parallelism |
 | `MAX_THREADS` | `0` | Maximum allowed concurrent threads. Zero = automatic |
-| `RATE_LIMIT_PER_MINUTE` | `60` | Maximum allowed requests/minute per client  |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Maximum allowed requests/minute per client. Auth/setup endpoints use half this rate |
 | `RATE_LIMIT_BURST` | `5` |  Maximum allowed burst (on top of base limit) |
 | `RATE_LIMIT_RESET_MINUTES` | `60` |  Interval to clear reset limiters (to purge old clients and reset counters) |
 | `RATE_LIMIT_ALERT` | `300`  |  Exceeding this number of blocked requests triggers an alert in log with offending IP address and blocked request count at last limit reset |
 | `REQUEST_SIZE_LIMIT` | `30720` | Maximum allowed request size in bytes. This is to protect from excessively large requests |
+| `TRUST_PROXY` | `false` | Trust `X-Forwarded-For` when rate limiting. Only enable behind a proxy you control |
 
-There are even more advanced settings that have not been documented here. You can find them in the source [config.go](./internal/config/config.go). There's a reason they are not documented. You shouldn't modify them.
+The server refuses to start when `ORIGIN_URL` is not an absolute `http(s)` URL, the database directory is not writable, the username/password limits are inverted or zero, or the Argon2id parameters are below the OWASP floor.
 
 ###### Times are expressed in seconds unless stated otherwise
-
-> The accounts/sync design changes several defaults listed above (username and password minimums, the database file, invite/reset TTLs) and removes unused fields. The table reflects the current code; see the [design](../docs/design/accounts-and-sharing.md) for the target configuration.
 
 ## Run tests
 
@@ -112,19 +117,24 @@ Run the binary created in the previous step
 ./server
 ```
 
-## Accounts and admin (planned)
+## Accounts and admin
 
-**Accounts are not implemented.** The server does not create an admin account or issue credentials. The planned model is described in [the design](../docs/design/accounts-and-sharing.md):
+Accounts are invite-only; the first Admin is created through a one-time setup link. The full model is described in [the design](../docs/design/accounts-and-sharing.md).
 
-- accounts are invite-only, created by redeeming a one-time link minted by an admin;
-- when no admin exists, the server prints a one-time setup link on startup;
-- `-recover-admin` prints a one-time password-reset link for an existing admin;
-- deleting the last admin leaves the instance adminless until the next restart, which prints a fresh setup link.
+On startup, if no admin exists, the server logs:
 
-Until that is implemented, the server only serves the frontend.
+```
+Setup: <ORIGIN_URL>/setup/<token>
+```
 
-## Data persistence (planned)
+Open that link and choose the first Admin's username and password. The token is held in memory only, works once and dies when the server restarts. If an admin already exists, no setup link is printed. Setup creates a new admin even when regular users exist; it does not promote an existing user.
 
-**The server does not persist state today.**
+The setup link is rate-limited and requires a same-origin request. Successful setup sets the `sessionKey` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when TLS is enabled or `ORIGIN_URL` is HTTPS, with `MAX_SESSION_AGE` as `Max-Age`. The client resumes the session through `GET /api/auth/session` and never reads the cookie itself.
 
-The design uses a single SQLite database in WAL mode at `DB_FILE_NAME` (default `./db/note-light.db`), backed by the `./db/` bind mount. Back up with SQLite's backup mechanism or a stopped container, not a live file copy.
+Login/logout, invites, password reset, notes and sharing are not implemented yet; those routes return a JSON 404.
+
+## Data persistence
+
+Server state lives in a single SQLite database at `DB_FILE_NAME` (default `./db/note-light.db`) under the writable `./db/` bind mount. The database uses WAL mode, `foreign_keys=ON` and a busy timeout on every connection. `PRAGMA user_version` tracks schema migrations, which run at startup.
+
+Back up with SQLite's backup mechanism or a stopped container, not a live file copy.

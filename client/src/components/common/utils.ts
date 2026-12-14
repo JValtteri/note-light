@@ -1,6 +1,6 @@
 import { Signal } from "@preact/signals-react";
-import { authenticate, fetchNote as fetchNote, type NoteResponse } from "../../api/api";
-import { getCookie } from "../../utils/cookie";
+import { fetchNote as fetchNote, type NoteResponse } from "../../api/api";
+import { getSession } from "../../api/client";
 
 
 export function loadDetails(
@@ -34,17 +34,18 @@ export async function resumeSession(
     user: Signal<{ username: string, loggedIn: boolean, role: string}>,
     showLogin: Signal<boolean> | undefined
 ): Promise<void> {
-    const sessionCookie = getCookie("sessionKey");
-    if (!sessionCookie) {
-        return; // Don't send a request if no session key exists.
-    }
     try {
-        const auth = await authenticate();
-        if ( auth != null ) {
+        // The session cookie is HttpOnly. The server is the only source of truth.
+        const session = await getSession();
+        if ( session != null ) {
             if (showLogin) {
                 showLogin.value = false;
             }
-            user.value = { username: auth.User, loggedIn: true, role: auth.Role};
+            user.value = {
+                username: session.user.username,
+                loggedIn: true,
+                role: session.user.role,
+            };
         }
     } catch (error) {
         setServerError && setServerError(`${error}`);

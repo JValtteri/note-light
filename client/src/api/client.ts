@@ -1,0 +1,89 @@
+/*
+ * Typed API layer for the account endpoints.
+ *
+ * Legacy functions in api.ts remain until the tickets that replace their UI.
+ */
+
+export interface User {
+    id: string;
+    username: string;
+    role: string;
+    created_at: number;
+}
+
+export interface SessionResponse {
+    user: User;
+    expires_at: number;
+}
+
+interface ErrorBody {
+    error?: string;
+    message?: string;
+}
+
+export class ApiError extends Error {
+    readonly status: number;
+    readonly code: string;
+
+    constructor(status: number, code: string, message: string) {
+        super(message);
+        this.name = "ApiError";
+        this.status = status;
+        this.code = code;
+    }
+}
+
+async function errorFromResponse(response: Response): Promise<ApiError> {
+    let body: ErrorBody = {};
+    try {
+        body = await response.json() as ErrorBody;
+    } catch {
+        // Keep the generic message when the server did not send JSON.
+    }
+    return new ApiError(
+        response.status,
+        body.error ?? "unknown_error",
+        body.message ?? `HTTP error! Status: ${response.status}`,
+    );
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await fetch(path, {
+        credentials: "same-origin",
+        ...init,
+    });
+    if (!response.ok) {
+        throw await errorFromResponse(response);
+    }
+    if (response.status === 204) {
+        return undefined as T;
+    }
+    return await response.json() as T;
+}
+
+/** Resume the HttpOnly session cookie. Returns null for a quiet 401. */
+export async function getSession(): Promise<SessionResponse | null> {
+    try {
+        return await request<SessionResponse>("/api/auth/session", { method: "GET" });
+    } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+            return null;
+        }
+        throw error;
+    }
+}
+
+/** Create the first Admin. The server sets the HttpOnly session cookie. */
+export async function setupAdmin(
+    token: string,
+    username: string,
+    password: string,
+): Promise<SessionResponse> {
+    return await request<SessionResponse>(`/api/setup/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ username, password }),
+    });
+}

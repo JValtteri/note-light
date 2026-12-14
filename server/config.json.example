@@ -1,1 +1,8 @@
-{}
+{
+    "ORIGIN_URL": "http://localhost:8080",
+    "SERVER_PORT": "8080",
+    "ENABLE_TLS": false,
+    "CERT_FILE": "cert.pem",
+    "PRIVATE_KEY_FILE": "privkey.pem",
+    "DB_FILE_NAME": "./db/note-light.db"
+}

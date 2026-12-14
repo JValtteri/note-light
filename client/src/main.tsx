@@ -5,13 +5,23 @@ import { createRoot } from 'react-dom/client';
 
 import App from './App.tsx';
 import { TranslationProvider } from './context/TranslationContext.tsx';
+import Setup from './views/Setup/Setup.tsx';
 
+
+function rootView() {
+  const setupMatch = window.location.pathname.match(/^\/setup\/([^/]+)\/?$/);
+  if (setupMatch) {
+    // Setup tokens are base64url, so the path segment is used as-is.
+    return <Setup token={setupMatch[1]} />;
+  }
+  return <App />;
+}
 
 createRoot(document.getElementById('root')!).render(
 
   <StrictMode>
         <TranslationProvider defaultLanguage='fi'>
-            <App />
+            {rootView()}
         </TranslationProvider>
     </StrictMode>
 )

@@ -26,6 +26,20 @@
         "new account": "New account",
         "policy": "I accept the"
     },
+    "setup": {
+        "title": "First admin setup",
+        "description": "Create the first Admin account for this Note Light instance. The setup link works once.",
+        "username": "Username",
+        "password": "Password",
+        "confirm-password": "Confirm password",
+        "submit": "Create admin",
+        "error-mismatch": "Passwords do not match.",
+        "error-username": "Username must be 3–32 characters using letters, digits and . _ - @ only.",
+        "error-password": "Password must be 4–120 characters.",
+        "error-taken": "That username is already taken.",
+        "error-token": "This setup link is invalid or has already been used.",
+        "error-generic": "Could not create the admin account. Try again."
+    },
     "user": {
         "current-password": "Current password",
         "New-password": "New password",

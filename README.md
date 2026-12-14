@@ -20,7 +20,7 @@ Local notes for quick personal notes, when you really need to write something do
 - [ ] Online notes (invite-only accounts)
 - [ ] Shared notes with a share link
 
-The design for the unchecked features is in [docs/design/accounts-and-sharing.md](./docs/design/accounts-and-sharing.md). Accounts, online notes and sharing are **not implemented yet**: the server currently only serves the client.
+The design for the unchecked features is in [docs/design/accounts-and-sharing.md](./docs/design/accounts-and-sharing.md). First-admin setup and SQLite persistence are implemented; online notes and sharing are **not implemented yet**.
 
 ## How to setup dev enviroment
 
@@ -49,13 +49,13 @@ curl -fsSL "https://raw.githubusercontent.com/JValtteri/note-light/refs/heads/ma
 note-light
  ├─ docker-compose.yml
  ├─ config.json
- ├─ db         (auto-generated; SQLite, planned)
+ ├─ db         (auto-generated; SQLite)
  ├─ logo.png   (optional)
  └─ images     (optional)
     └─ ...
 ```
 
-> The `db` directory will hold the SQLite database once online notes are implemented. The server persists no notes today.
+> The `db` directory holds the SQLite database (users and sessions today; notes once online notes are implemented).
 
 **NOTE** container uses user `note` UID `10011`. Make sure the file permissions are appropriate.
 
@@ -81,11 +81,11 @@ You can use the app without logging in. In that case notes are **Local notes**, 
 
 **Warning!** Local notes may be deleted if you reinstall your browser, delete browser data or change devices. Local notes are not intended for long-term storage of important data.
 
-Accounts, online notes and sharing are designed but not implemented yet; see [the design](./docs/design/accounts-and-sharing.md). Until then the app is local-only.
+First-admin setup and SQLite persistence are implemented. Online notes, sharing, login and invites are designed but not implemented yet; see [the design](./docs/design/accounts-and-sharing.md). Until then the app is local-only.
 
 ## How to Administer
 
-**Accounts are not implemented yet.** The server does not create an `admin` account and persists no notes. The planned model — invite-only registration, a one-time setup link printed on startup when no admin exists, admin-assisted password resets and a recovery flag — is described in [the design](./docs/design/accounts-and-sharing.md).
+On a fresh instance the server prints a one-time setup link: `Setup: <ORIGIN_URL>/setup/<token>`. Open it to create the first `admin` account. The link is held in memory only, works once and dies on restart. Login, invites, password reset and online notes are not implemented yet; their planned model is described in [the design](./docs/design/accounts-and-sharing.md).
 
 The commands below are the current server operations.
 

@@ -11,15 +11,14 @@ import (
 	"time"
 )
 
-
 // Rate limiter implementation based on token bucket algorithm
 type LimitRule struct {
-	tokens			float64
-	maxTokens		float64
-	tokensPerMinute	float64
-	lastRefillTime	time.Time
-	limiterHits		uint64
-	mutex			sync.Mutex
+	tokens          float64
+	maxTokens       float64
+	tokensPerMinute float64
+	lastRefillTime  time.Time
+	limiterHits     uint64
+	mutex           sync.Mutex
 }
 
 func (r *LimitRule) refillTokens() {
@@ -48,10 +47,10 @@ func (r *LimitRule) Allow() bool {
 
 func NewLimiter(maxTokens float64, tokensPerMinute float64) *LimitRule {
 	return &LimitRule{
-		tokens:				maxTokens,
-		maxTokens:			maxTokens,
-		tokensPerMinute:	tokensPerMinute,
-		limiterHits:		0,
-		lastRefillTime:		time.Now(),
+		tokens:          maxTokens,
+		maxTokens:       maxTokens,
+		tokensPerMinute: tokensPerMinute,
+		limiterHits:     0,
+		lastRefillTime:  time.Now(),
 	}
 }

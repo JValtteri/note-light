@@ -26,6 +26,20 @@
         "new account": "Uusi käyttäjä",
         "policy": "Hyväksyn"
     },
+    "setup": {
+        "title": "Ensimmäisen ylläpitäjän käyttöönotto",
+        "description": "Luo tämän Note Light -instanssin ensimmäinen ylläpitäjätili. Asennuslinkki toimii vain kerran.",
+        "username": "Käyttäjätunnus",
+        "password": "Salasana",
+        "confirm-password": "Vahvista salasana",
+        "submit": "Luo ylläpitäjä",
+        "error-mismatch": "Salasanat eivät täsmää.",
+        "error-username": "Käyttäjätunnus 3–32 merkkiä; sallitut merkit ovat kirjaimet, numerot ja . _ - @.",
+        "error-password": "Salasanan pituus 4–120 merkkiä.",
+        "error-taken": "Käyttäjätunnus on jo varattu.",
+        "error-token": "Asennuslinkki on virheellinen tai jo käytetty.",
+        "error-generic": "Ylläpitäjän luonti epäonnistui. Yritä uudelleen."
+    },
     "user": {
         "current-password": "Nykyinen salasana",
         "new-password": "Uusi salasana",

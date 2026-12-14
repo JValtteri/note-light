@@ -25,6 +25,20 @@
         "new account": "Nytt konto",
         "policy": "Jag godkänner"
     },
+    "setup": {
+        "title": "Första administratörens installation",
+        "description": "Skapa det första administratörskontot för den här Note Light-instansen. Installationslänken fungerar en gång.",
+        "username": "Användarnamn",
+        "password": "Lösenord",
+        "confirm-password": "Bekräfta lösenord",
+        "submit": "Skapa administratör",
+        "error-mismatch": "Lösenorden matchar inte.",
+        "error-username": "Användarnamnet ska vara 3–32 tecken och får innehålla bokstäver, siffror och . _ - @.",
+        "error-password": "Lösenordet ska vara 4–120 tecken.",
+        "error-taken": "Användarnamnet är redan taget.",
+        "error-token": "Installationslänken är ogiltig eller redan använd.",
+        "error-generic": "Det gick inte att skapa administratören. Försök igen."
+    },
     "user": {
         "current-password": "Nuvarande lösenord",
         "new-password": "Nytt lösenord",

@@ -9,7 +9,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JValtteri/note-light/server/internal/auth"
 	c "github.com/JValtteri/note-light/server/internal/config"
+	"github.com/JValtteri/note-light/server/internal/httpapi"
+	"github.com/JValtteri/note-light/server/internal/ratelimiter"
+	"github.com/JValtteri/note-light/server/internal/store"
 )
 
 func Server() {
@@ -17,25 +21,73 @@ func Server() {
 	defer stop()
 
 	c.LoadConfig(c.CONFIG_FILE)
-	mux := http.NewServeMux() // Init server mux
-	setupHandlers(mux)
-	go start(newServer(mux, c.CONFIG.SERVER_PORT))
+
+	origin, err := c.OriginURL(c.CONFIG.ORIGIN_URL)
+	if err != nil {
+		log.Fatalf("Invalid ORIGIN_URL: %v", err)
+	}
+
+	st, err := store.Open(c.CONFIG.DB_FILE_NAME)
+	if err != nil {
+		log.Fatalf("Database error: %v", err)
+	}
+	defer st.Close()
+
+	authService := auth.NewService(st, auth.Config{
+		MinUsernameLength: c.CONFIG.MIN_USERNAME_LENGTH,
+		MaxUsernameLength: c.CONFIG.MAX_USERNAME_LENGTH,
+		MinPasswordLength: c.CONFIG.MIN_PASSWORD_LENGTH,
+		MaxPasswordLength: c.CONFIG.MAX_PASSWORD_LENGTH,
+		Hash: auth.HashParams{
+			Memory:      c.CONFIG.HASH_MEMORY,
+			Iterations:  c.CONFIG.HASH_ITERATIONS,
+			Parallelism: c.CONFIG.HASH_PARALLELISM,
+		},
+		SessionMaxAge: time.Duration(c.CONFIG.MAX_SESSION_AGE) * time.Second,
+	})
+
+	if _, err := authService.PruneExpiredSessions(ctx); err != nil {
+		log.Printf("Could not prune expired sessions: %v", err)
+	}
+
+	setupToken, err := auth.SetupTokenForStartup(ctx, st)
+	if err != nil {
+		log.Fatalf("Could not check for an admin: %v", err)
+	}
+	if setupToken != nil {
+		log.Printf("Setup: %s", setupToken.URL(c.CONFIG.ORIGIN_URL))
+	}
+
+	secureCookies := c.CONFIG.ENABLE_TLS || origin.Scheme == "https"
+
+	handler, err := httpapi.New(httpapi.Options{
+		Auth:             authService,
+		Setup:            setupToken,
+		Origin:           origin,
+		SourceDir:        c.CONFIG.SOURCE_DIR,
+		SessionMaxAge:    time.Duration(c.CONFIG.MAX_SESSION_AGE) * time.Second,
+		SecureCookies:    secureCookies,
+		RequestSizeLimit: c.CONFIG.REQUEST_SIZE_LIMIT,
+		Limiter:          newIPLimiter(c.CONFIG.RATE_LIMIT_PER_MINUTE, c.CONFIG),
+		AuthLimiter:      newIPLimiter(c.CONFIG.RATE_LIMIT_PER_MINUTE/2, c.CONFIG),
+		TrustProxy:       c.CONFIG.TRUST_PROXY,
+	})
+	if err != nil {
+		log.Fatalf("HTTP setup error: %v", err)
+	}
+
+	go start(newServer(handler, c.CONFIG.SERVER_PORT))
 
 	<-ctx.Done() // Wait for Ctrl+C or other stop signal
 }
 
-func setupHandlers(mux *http.ServeMux) {
-	fileHandler(mux, "/css/", "/css")
-	fileHandler(mux, "/js/", "/js")
-	fileHandler(mux, "/img/", "/img")
-	fileHandler(mux, "/assets/", "/assets")
-	fileHandler(mux, "/", "")
-}
-
-func fileHandler(mux *http.ServeMux, route string, filePath string) {
-	fileDir := fmt.Sprintf("%s%s", c.CONFIG.SOURCE_DIR, filePath)
-	fileServer := http.FileServer(http.Dir(fileDir))
-	mux.Handle(route, http.StripPrefix(route, fileServer)) // Strip the route prefix and attach the file server
+func newIPLimiter(tokensPerMinute float64, cfg c.Config) *ratelimiter.IPLimiter {
+	return ratelimiter.NewIPLimiterRule(ratelimiter.RateLimiterConfig{
+		MaxTokens:       tokensPerMinute + cfg.RATE_LIMIT_BURST,
+		TokensPerMinute: tokensPerMinute,
+		ResetMinutes:    cfg.RATE_LIMIT_RESET_MINUTES,
+		AlertLimit:      cfg.RATE_LIMIT_ALERT,
+	})
 }
 
 func start(srv *http.Server) {
@@ -62,10 +114,10 @@ func startNonTLS(srv *http.Server) error {
 	return err
 }
 
-func newServer(mux *http.ServeMux, port string) *http.Server {
+func newServer(handler http.Handler, port string) *http.Server {
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%v", port),
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  1 * time.Second,
 		WriteTimeout: 3 * time.Second,
 		IdleTimeout:  5 * time.Second,

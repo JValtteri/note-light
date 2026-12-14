@@ -1,0 +1,95 @@
+import { afterEach, describe, expect, jest, test } from '@jest/globals';
+
+import { ApiError, getSession, setupAdmin } from './client';
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+    globalThis.fetch = originalFetch;
+});
+
+function mockFetch(response: Response): jest.Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>> {
+    const mock = jest.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => response);
+    globalThis.fetch = mock as unknown as typeof fetch;
+    return mock;
+}
+
+describe("getSession", () => {
+    test("returns null on a quiet 401", async () => {
+        mockFetch(new Response(JSON.stringify({ error: "unauthenticated", message: "Not signed in." }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(getSession()).resolves.toBeNull();
+    });
+
+    test("returns the session on success", async () => {
+        const body = {
+            user: { id: "u1", username: "admin", role: "admin", created_at: 123 },
+            expires_at: 456,
+        };
+        mockFetch(new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(getSession()).resolves.toEqual(body);
+    });
+
+    test("does not use the legacy session cookie helpers", async () => {
+        const mock = mockFetch(new Response(JSON.stringify({ error: "unauthenticated", message: "Not signed in." }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await getSession();
+        expect(mock).toHaveBeenCalledWith("/api/auth/session", expect.objectContaining({
+            credentials: "same-origin",
+            method: "GET",
+        }));
+    });
+});
+
+describe("setupAdmin", () => {
+    test("posts JSON and returns the created session", async () => {
+        const body = {
+            user: { id: "u1", username: "admin", role: "admin", created_at: 123 },
+            expires_at: 456,
+        };
+        const mock = mockFetch(new Response(JSON.stringify(body), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        const result = await setupAdmin("a/b", "admin", "secret");
+        expect(result).toEqual(body);
+
+        expect(mock).toHaveBeenCalledWith("/api/setup/a%2Fb", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: "admin", password: "secret" }),
+        }));
+    });
+
+    test("throws an ApiError with status and code", async () => {
+        mockFetch(new Response(JSON.stringify({ error: "username_taken", message: "That username is already taken." }), {
+            status: 409,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        let thrown: unknown;
+        try {
+            await setupAdmin("token", "admin", "secret");
+        } catch (error) {
+            thrown = error;
+        }
+
+        expect(thrown).toBeInstanceOf(ApiError);
+        const apiError = thrown as ApiError;
+        expect(apiError.status).toBe(409);
+        expect(apiError.code).toBe("username_taken");
+        expect(apiError.message).toBe("That username is already taken.");
+    });
+});
