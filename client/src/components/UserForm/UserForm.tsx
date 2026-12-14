@@ -168,7 +168,7 @@ function UserForm({user, show}: Props) {
                 <button
                     onClick={()=> setMode(2) }
                     className={mode==2 ? 'selected' : ''}
-                    hidden={user.value.role != "admin" && user.value.role != "staff"}>
+                    hidden={user.value.role != "admin"}>
                     <input type='checkbox' checked={mode==2} readOnly></input>
                     {t("tools.admin tools")}
                 </button>
@@ -221,7 +221,7 @@ function UserForm({user, show}: Props) {
             </Frame>
 
             <Suspense fallback={<Spinner />}>
-                {["admin", "staff"].includes(user.value.role) &&
+                {user.value.role === "admin" &&
                 <Frame className='collapsed-frame' hidden={mode != 2}>
                     <div hidden={mode != 2} className='tabs'>
                         <button
