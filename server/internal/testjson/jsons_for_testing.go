@@ -8,8 +8,6 @@ var EventJson []byte = []byte(`{
     "Draft": false,
     "DtStart": 1735675270,
     "DtEnd": 1735687830,
-    "StaffSlots": 5,
-    "Staff": 1,
     "Timeslots": {
         "1100":{
             "Size": 1

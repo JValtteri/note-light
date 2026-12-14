@@ -56,11 +56,10 @@ If a value is not present in config.json the server uses default value. Default 
 | `CERT_FILE` | `"cert.pem"` | Certificate file for use with HTTPS (optional) |
 | `PRIVATE_KEY_FILE` | `"privkey.pem"` | Private key file for use with HTTPS (optional) |
 | `SOURCE_DIR` | `"../client/dist"` | Directory where the frontend files are stored |
-| `DB_FILE_NAME` | `"./db/db.gob"` | Reserved for the future database file. The server persists nothing today; the design replaces this with SQLite. |
+| `DB_FILE_NAME` | `"./db/note-light.db"` | Reserved for the future SQLite database file. The server persists nothing today. |
 | `MIN_USERNAME_LENGTH` | `4` | Minimum allowed username length (design changes this to 3) |
 | `MIN_PASSWORD_LENGTH` | `8` | Minimum allowed password length (design changes this to 4) |
 | `MAX_SESSION_AGE` | `2592000` (30 d) | Maximum session cookie lifetime |
-| `EXTRA_STRICT_SESSIONS` | `false` | Detect session key forgery. High resource useage |
 
 ##### Advanced Server Settings
 
@@ -70,7 +69,6 @@ You should not need to modify these settings.
 | :--: | :--: | -- |
 | `MAX_THREADS` | `0` | Maximum allowed concurrent threads. Zero = automatic |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Maximum allowed requests/minute per client  |
-| `RATE_LIMIT_PER_MINUTE_EVENT` | `120` | Maximum allowed requests/minute per client (event info requests) |
 | `RATE_LIMIT_BURST` | `5` |  Maximum allowed burst (on top of base limit) |
 | `RATE_LIMIT_RESET_MINUTES` | `60` |  Interval to clear reset limiters (to purge old clients and reset counters) |
 | `RATE_LIMIT_ALERT` | `300`  |  Exceeding this number of blocked requests triggers an alert in log with offending IP address and blocked request count at last limit reset |
@@ -127,6 +125,6 @@ Until that is implemented, the server only serves the frontend.
 
 ## Data persistence (planned)
 
-**The server does not persist state today.** The old `db.gob` snapshot and `server/notes/` directory were never implemented.
+**The server does not persist state today.**
 
 The design uses a single SQLite database in WAL mode at `DB_FILE_NAME` (default `./db/note-light.db`), backed by the `./db/` bind mount. Back up with SQLite's backup mechanism or a stopped container, not a live file copy.
