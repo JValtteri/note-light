@@ -7,6 +7,7 @@ NGID=20012
 
 no_color=$(echo -e "\033[0m")
 yellow=$(echo -e "\033[1;33m")
+green=$(echo -e "\033[0;32m")
 
 echo -e "${yellow}Setup script for initial setup of Note-Light. ${no_color}\nPress Ctrl+C to cancel"
 sleep 1
@@ -48,5 +49,5 @@ sudo chown "$NUSER":"$NGROUPNAME" logo.png
 echo -e "\n${green}Setup Complete${no_color}"
 echo -e "Customize the ${yellow}config.json${no_color} according to your preferences."
 
-echo -e "\nStart the server with ${yellow}'run docker compose up'${no_color} and note down the generated admin password."
+echo -e "\nStart the server with ${yellow}'run docker compose up'${no_color} and open the setup link printed in the server log to create the first admin."
 echo -e "Press ${yellow}D${no_color} to detach from the running container.\n"
