@@ -2,7 +2,6 @@
  * API module for communicating with the backend server
  */
 
-import { setCookie, ttl } from "../utils/cookie";
 import { generalRequest } from "./request";
 
 
@@ -32,22 +31,8 @@ export interface ClientResponse {
 
 export type ClientListResponse = Array<ClientResponse>;
 
-interface AuthResponse {
-    User:           string;
-    Authenticated:  boolean;
-    Role:           string;
-    SessionKey:     string;
-    Error:          string;
-}
-
-interface RegistrationResponse {
-    SessionKey: string;
-    Error:      string;
-}
-
 interface SuccessResponse {
     Success:    boolean;
-    SessionKey: string;
     Error:      string;
 }
 
@@ -66,49 +51,7 @@ export async function fetchNote(eventID: string): Promise<NoteResponse> {
     return respBody;
 }
 
-//* Session Management *//
-
-export async function authenticate(): Promise<AuthResponse | null> {
-    const response = await generalRequest("/api/session/auth", "POST");
-    const respBody = await response.json() as AuthResponse;
-    if (respBody.Authenticated) {
-        return respBody;
-    }
-    return null;
-}
-
-export async function login(username: string, password: string): Promise<AuthResponse | null> {
-    const body = {
-        user: username,
-        password: password
-    };
-    const response = await generalRequest("api/user/login", "POST", body)
-    const authJson = await response.json() as AuthResponse;
-    if (authJson.Authenticated) {
-        setCookie("sessionKey", authJson.SessionKey, ttl);
-        return authJson;
-    }
-    return null;
-}
-
-export async function logout(): Promise<AuthResponse> {
-    const response = await generalRequest("/api/user/logout", "POST");
-    const respBody = await response.json() as AuthResponse;
-    return respBody;
-}
-
 //* User Management *//
-
-export async function registerUser(email: string, password: string): Promise<RegistrationResponse> {
-    const body = {
-        "User": email,
-        "Password": password
-    };
-    const response = await generalRequest("/api/user/register", "POST", body);
-    const respBody = await response.json() as RegistrationResponse;
-    setCookie("sessionKey", respBody.SessionKey, ttl);
-    return respBody;
-}
 
 export async function editPassword(
     username: string,
@@ -122,12 +65,6 @@ export async function editPassword(
     };
     const response = await generalRequest("/api/user/change", "POST", body);
     const respBody = await response.json() as SuccessResponse;
-    // Session key is renewed when password is changed.
-    // This is because all existing sessions are invalidated
-    // after password change. This is a security feature.
-    if (respBody.Success) {
-        setCookie("sessionKey", respBody.SessionKey, ttl);
-    }
     return respBody;
 }
 

@@ -51,6 +51,48 @@ func (h *Handler) handleSetup(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var request credentialsRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	currentToken := ""
+	if cookie, err := r.Cookie(sessionCookieName); err == nil {
+		currentToken = cookie.Value
+	}
+
+	created, err := h.auth.Login(r.Context(), request.Username, request.Password, currentToken)
+	if err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			writeError(w, http.StatusUnauthorized, "invalid_credentials", "Invalid username or password.")
+			return
+		}
+		writeAuthError(w, err)
+		return
+	}
+
+	h.setSessionCookie(w, created.Token, created.Session.ExpiresAt)
+	writeJSON(w, http.StatusOK, sessionResponse{
+		User:      toUserResponse(created.Session.User),
+		ExpiresAt: created.Session.ExpiresAt,
+	})
+}
+
+func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
+	token := ""
+	if cookie, err := r.Cookie(sessionCookieName); err == nil {
+		token = cookie.Value
+	}
+
+	h.clearSessionCookie(w)
+	if err := h.auth.Logout(r.Context(), token); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error", "Could not sign out.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) handleSession(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(sessionCookieName)
 	if err != nil {

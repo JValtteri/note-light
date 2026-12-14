@@ -32,7 +32,8 @@ export async function resumeSession(
     setServerError: React.Dispatch<React.SetStateAction<string>> | undefined,
     setErrorVisible: React.Dispatch<React.SetStateAction<boolean>> | undefined,
     user: Signal<{ username: string, loggedIn: boolean, role: string}>,
-    showLogin: Signal<boolean> | undefined
+    showLogin: Signal<boolean> | undefined,
+    requestedUpdate?: Signal<boolean>
 ): Promise<void> {
     try {
         // The session cookie is HttpOnly. The server is the only source of truth.
@@ -46,6 +47,10 @@ export async function resumeSession(
                 loggedIn: true,
                 role: session.user.role,
             };
+            // Reload the note list now that the resumed session is applied.
+            if (requestedUpdate) {
+                requestedUpdate.value = !requestedUpdate.value;
+            }
         }
     } catch (error) {
         setServerError && setServerError(`${error}`);

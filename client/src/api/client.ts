@@ -73,6 +73,25 @@ export async function getSession(): Promise<SessionResponse | null> {
     }
 }
 
+/**
+ * Sign in with a Username and password. The server rotates the session and
+ * sets the HttpOnly cookie; JavaScript never sees the token.
+ */
+export async function login(username: string, password: string): Promise<SessionResponse> {
+    return await request<SessionResponse>("/api/auth/login", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ username, password }),
+    });
+}
+
+/** Delete the current session. The server clears the HttpOnly cookie. */
+export async function logout(): Promise<void> {
+    await request<void>("/api/auth/logout", { method: "POST" });
+}
+
 /** Create the first Admin. The server sets the HttpOnly session cookie. */
 export async function setupAdmin(
     token: string,

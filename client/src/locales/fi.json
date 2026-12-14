@@ -10,7 +10,7 @@
         "save": "Tallenna",
         "close": "Sulje",
         "delete": "Poista",
-        "email": "Sähköposti",
+        "username": "Käyttäjätunnus",
         "password": "Salasana"
     },
     "note": {
@@ -22,9 +22,10 @@
     "login": {
         "login": "Kirjaudu",
         "logout": "Kirjaudu ulos",
-        "signup": "Rekisteröidy",
-        "new account": "Uusi käyttäjä",
-        "policy": "Hyväksyn"
+        "admin": "Ylläpitäjä",
+        "error-invalid": "Virheellinen käyttäjätunnus tai salasana.",
+        "error-generic": "Kirjautuminen epäonnistui. Yritä uudelleen.",
+        "invite-hint": "Saitko kutsun? Avaa ylläpitäjän lähettämä kutsulinkki luodaksesi tilin."
     },
     "setup": {
         "title": "Ensimmäisen ylläpitäjän käyttöönotto",
@@ -60,11 +61,6 @@
     },
     "error": {
         "missing name": "Anna **käyttäjätunnus** ja yritä uudelleen.",
-        "concent": {
-            "accept": "Hyväksy",
-            "again": "ja yritä uudelleen",
-            "full": "Hyväksy käyttöehdot"
-        },
         "password-length": "Salasanan pituus {size} merkkiä"
     },
     "warning": {
@@ -74,9 +70,6 @@
         "no-takebacks": "Tätä ei voi peruuttaa!",
         "changeing role": "Muutetaan '{name}' rooliksi '{role}'",
         "are you sure": "Haluatko varmasti tehdä näin?"
-    },
-    "policy": {
-        "name": "käyttöehdot"
     },
     "Error: Authentication failed": "Tunnistautuminen epäonnistui",
     "Username length must be at least 4 characters": "Käyttäjänimen täytyy olla vähintään 4 merkkiä pitkä",

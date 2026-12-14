@@ -110,3 +110,7 @@ var ErrSessionInvalid = errors.New("session invalid")
 
 // ErrUsernameTaken means the folded username is already in use.
 var ErrUsernameTaken = errors.New("username taken")
+
+// ErrInvalidCredentials means the username/password pair did not match. It is
+// deliberately generic so callers cannot tell which part was wrong.
+var ErrInvalidCredentials = errors.New("invalid credentials")

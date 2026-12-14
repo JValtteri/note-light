@@ -10,7 +10,7 @@
         "save": "Save",
         "close": "Close",
         "delete": "Delete",
-        "email": "Email",
+        "username": "Username",
         "password": "Password"
     },
     "note": {
@@ -22,9 +22,10 @@
     "login": {
         "login": "Sign In",
         "logout": "Sign Out",
-        "signup": "Sign Up",
-        "new account": "New account",
-        "policy": "I accept the"
+        "admin": "Admin",
+        "error-invalid": "Invalid username or password.",
+        "error-generic": "Could not sign in. Try again.",
+        "invite-hint": "Have an invite? Open the invite link from your Admin to create an account."
     },
     "setup": {
         "title": "First admin setup",
@@ -60,11 +61,6 @@
     },
     "error": {
         "missing name": "Please enter a **username** and try again.",
-        "concent": {
-            "accept": "Please accept the",
-            "again": "and try again",
-            "full": "Please accept the privacy policy"
-        },
         "password-length": "Error: Password length must be at least {size} characters"
     },
     "warning": {
@@ -74,9 +70,6 @@
         "no-takebacks": "This action is not reversible!",
         "changeing role": "Changeing: '{name}' to '{role}'",
         "are you sure": "Are you sure you want to do this?"
-    },
-    "policy": {
-        "name": "privacy policy"
     },
     "Error: Authentication failed": "Authentication failed",
     "Username length must be at least 4 characters": "Username length must be at least 4 characters",

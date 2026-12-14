@@ -192,6 +192,54 @@ func (s *Service) CreateSession(ctx context.Context, userID string) (CreatedSess
 	}, nil
 }
 
+// Login verifies a username/password pair and creates a fresh session. It
+// always rotates: any session behind currentToken is deleted first, expired
+// sessions are pruned, then a new 256-bit token is issued. Unknown usernames
+// and wrong passwords both return ErrInvalidCredentials.
+func (s *Service) Login(ctx context.Context, username, password, currentToken string) (CreatedSession, error) {
+	user, err := s.store.GetUserByFoldedUsername(ctx, FoldUsername(username))
+	if errors.Is(err, store.ErrNotFound) {
+		return CreatedSession{}, ErrInvalidCredentials
+	}
+	if err != nil {
+		return CreatedSession{}, err
+	}
+
+	ok, err := VerifyPassword(password, user.PasswordHash)
+	if err != nil {
+		// A malformed stored hash is a server problem, not a bad password.
+		return CreatedSession{}, err
+	}
+	if !ok {
+		return CreatedSession{}, ErrInvalidCredentials
+	}
+
+	if currentToken != "" {
+		if err := s.store.DeleteSession(ctx, SessionTokenHash(currentToken)); err != nil {
+			return CreatedSession{}, err
+		}
+	}
+	if _, err := s.PruneExpiredSessions(ctx); err != nil {
+		return CreatedSession{}, err
+	}
+
+	created, err := s.CreateSession(ctx, user.ID)
+	if err != nil {
+		return CreatedSession{}, err
+	}
+	created.Session.User = toPublicUser(user)
+	return created, nil
+}
+
+// Logout deletes the session behind token. It is idempotent: an empty or
+// already-deleted token is not an error.
+func (s *Service) Logout(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+	return s.store.DeleteSession(ctx, SessionTokenHash(token))
+}
+
 // LookupSession resolves a raw session token. Expired sessions are deleted and
 // reported as ErrSessionInvalid.
 func (s *Service) LookupSession(ctx context.Context, token string) (Session, error) {

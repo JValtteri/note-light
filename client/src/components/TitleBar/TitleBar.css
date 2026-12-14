@@ -27,6 +27,17 @@
     margin: auto;
 }
 
+.admin-badge {
+    margin-left: 0.4em;
+    padding: 0 0.4em;
+    border-radius: 4px;
+    background-color: var(--soft-focus-color);
+    color: var(--font-color);
+    font-size: x-small;
+    vertical-align: middle;
+    text-transform: uppercase;
+}
+
 #user-bar {
   display: grid;
   grid-template-columns: auto auto;

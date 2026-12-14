@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 
-import { ApiError, getSession, setupAdmin } from './client';
+import { ApiError, getSession, login, logout, setupAdmin } from './client';
 
 const originalFetch = globalThis.fetch;
 
@@ -47,6 +47,62 @@ describe("getSession", () => {
         expect(mock).toHaveBeenCalledWith("/api/auth/session", expect.objectContaining({
             credentials: "same-origin",
             method: "GET",
+        }));
+    });
+});
+
+describe("login", () => {
+    test("posts credentials and returns the rotated session", async () => {
+        const body = {
+            user: { id: "u1", username: "Åsa", role: "user", created_at: 123 },
+            expires_at: 456,
+        };
+        const mock = mockFetch(new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(login("Åsa", "secret")).resolves.toEqual(body);
+        expect(mock).toHaveBeenCalledWith("/api/auth/login", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: "Åsa", password: "secret" }),
+        }));
+    });
+
+    test("throws the generic 401 ApiError", async () => {
+        mockFetch(new Response(JSON.stringify({
+            error: "invalid_credentials",
+            message: "Invalid username or password.",
+        }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        let thrown: unknown;
+        try {
+            await login("nobody", "wrong");
+        } catch (error) {
+            thrown = error;
+        }
+
+        expect(thrown).toBeInstanceOf(ApiError);
+        const apiError = thrown as ApiError;
+        expect(apiError.status).toBe(401);
+        expect(apiError.code).toBe("invalid_credentials");
+        expect(apiError.message).toBe("Invalid username or password.");
+    });
+});
+
+describe("logout", () => {
+    test("posts to the logout endpoint and resolves on 204", async () => {
+        const mock = mockFetch(new Response(null, { status: 204 }));
+
+        await expect(logout()).resolves.toBeUndefined();
+        expect(mock).toHaveBeenCalledWith("/api/auth/logout", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
         }));
     });
 });

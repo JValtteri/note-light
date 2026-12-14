@@ -77,6 +77,8 @@ func New(opts Options) (http.Handler, error) {
 func (h *Handler) routes() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("POST /api/setup/{token}", h.handleSetup)
+	api.HandleFunc("POST /api/auth/login", h.handleLogin)
+	api.HandleFunc("POST /api/auth/logout", h.handleLogout)
 	api.HandleFunc("GET /api/auth/session", h.handleSession)
 	api.HandleFunc("/", h.handleAPINotFound)
 

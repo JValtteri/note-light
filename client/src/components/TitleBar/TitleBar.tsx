@@ -6,8 +6,7 @@ import Frame from '../common/Frame/Frame';
 import Spinner from '../Spinner/Spinner';
 import LanguageSelector from '../LanguageSelector/LanguageSelector';
 
-import { logout } from '../../api/api';
-import { clearCookie } from '../../utils/cookie';
+import { logout } from '../../api/client';
 import { useTranslation } from '../../context/TranslationContext';
 
 import './TitleBar.css';
@@ -19,22 +18,25 @@ interface Props {
     showLogin: Signal<boolean>;
     user: Signal<{username: string, loggedIn: boolean, role: string}>;
     show: Signal<{noteID: string, view: string}>;
+    requestedUpdate: Signal<boolean>;
 }
 
 
-function TitleBar({title, icon, showLogin, user, show: show}: Props) {
+function TitleBar({icon, showLogin, user, show: show, requestedUpdate}: Props) {
     useSignals();
     const { t } = useTranslation();
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         try {
-            logout();
-        } catch (error: any) {
-            console.warn(error.message);
+            await logout();
+        } catch (error) {
+            console.warn(error);
         }
-        clearCookie("sessionKey");
         user.value = { username: "", loggedIn: false, role: ""};
+        // Close account, editor and detail views.
         show.value = {noteID: "none", view: ""};
+        // Reload the note list for the signed-out state.
+        requestedUpdate.value = !requestedUpdate.value;
     };
 
     const handleLogin = () => showLogin.value=true;
@@ -64,27 +66,27 @@ function TitleBar({title, icon, showLogin, user, show: show}: Props) {
                 className={show.value.view == "account" ? 'selected' : ''}
             >
                 <div id='user'>
-                    {user.value.username.split('@')[0]}
-                    {user.value.role === "admin" && "(admin)"}
+                    {user.value.username}
+                    {user.value.role === "admin" && (
+                        <span className='admin-badge'>{t("login.admin")}</span>
+                    )}
                 </div>
             </button>
             <button
                 hidden={user.value.loggedIn === false}
                 className='mobile'
                 onClick={ handleLogout }
-                disabled={true /* Temporarely disabled, since not implemented */}
+                aria-label={t("login.logout")}
             >{"🔒"}</button>
             <button
                 hidden={user.value.loggedIn === false}
                 className='no-wrap desktop'
                 onClick={ handleLogout }
-                disabled={true /* Temporarely disabled, since not implemented */}
             >{t("login.logout")}</button>
             <button
                 hidden={user.value.loggedIn === true}
                 className='no-wrap'
                 onClick={ handleLogin }
-                disabled={true /* Temporarely disabled, since not implemented */}
             >{t("login.login")}</button>
         </Frame>
     )

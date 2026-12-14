@@ -41,13 +41,13 @@ function App() {
     }, [requestedUpdate.value]);
 
     useEffect(() => {
-        resumeSession(setServerError, setErrorVisible, user, showLogin);
+        resumeSession(setServerError, setErrorVisible, user, showLogin, requestedUpdate);
     }, []);
 
     return (
         <>
             <div className='view'>
-                <TitleBar title='Note Light' showLogin={showLogin} user={user} show={show}/>
+                <TitleBar title='Note Light' showLogin={showLogin} user={user} show={show} requestedUpdate={requestedUpdate}/>
                 <Suspense fallback={<Spinner />}>
                     <EventList show={show} items={events} update={ updateNotesHandler } />
                 </Suspense>
@@ -64,7 +64,7 @@ function App() {
             </div>
             <Suspense>
                 { showLogin &&
-                    <LoginDialog showLogin={showLogin} user={user}/> }
+                    <LoginDialog showLogin={showLogin} user={user} requestedUpdate={requestedUpdate}/> }
                 { errorVisible &&
                     <Popup show={errorVisible} onHide={() => setErrorVisible(false)} className='error'>
                         {serverError}

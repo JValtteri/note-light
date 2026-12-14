@@ -10,7 +10,7 @@
         "save": "",
         "close": "Stäng",
         "delete": "Radera",
-        "email": "E-post",
+        "username": "Användarnamn",
         "password": "Lösenord"
     },
 
@@ -21,9 +21,10 @@
     "login": {
         "login": "Logga In",
         "logout": "Logga Ut",
-        "signup": "Registrera Dig",
-        "new account": "Nytt konto",
-        "policy": "Jag godkänner"
+        "admin": "Administratör",
+        "error-invalid": "Ogiltigt användarnamn eller lösenord.",
+        "error-generic": "Det gick inte att logga in. Försök igen.",
+        "invite-hint": "Har du en inbjudan? Öppna inbjudningslänken från din administratör för att skapa ett konto."
     },
     "setup": {
         "title": "Första administratörens installation",
@@ -59,11 +60,6 @@
     },
     "error": {
         "missing email": "Ange **namn** och försök igen",
-        "concent": {
-            "accept": "Acceptera",
-            "again": "och försök igen",
-            "full": "Acceptera användarvillkoren"
-        },
         "password-length": "Lösenordets längd {size} tecken"
     },
     "warning": {
@@ -73,9 +69,6 @@
         "no-takebacks": "Detta kan inte återkallas!",
         "changeing role": "Ändrar '{name}' roll till '{role}'",
         "are you sure": "Är du säker på att du vill göra detta?"
-    },
-    "policy": {
-        "name": "användarvillkor"
     },
     "Error: Authentication failed": "Autentisering misslyckades",
     "Username length must be at least 4 characters": "Användarnamnet måste vara minst 4 tecken",
