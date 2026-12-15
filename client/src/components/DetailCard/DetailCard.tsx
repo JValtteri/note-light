@@ -15,6 +15,7 @@ import MarkdownRenderer from '../MarkdownRenderer/MarkdownRenderer';
 import { deleteLocalNote, loadLocalNote, loadNoteById } from '../../api/local';
 import { deleteNoteOnline } from '../../api/client';
 import { removeOnlineNote, removeFromNoteIndex } from '../../api/online';
+import { refreshOpenedNote } from '../../api/sync';
 
 
 
@@ -69,22 +70,35 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
 
     useEffect(() => {
         if (show.value.noteID === "none") return;
-        if (show.value.noteID.startsWith("L") || show.value.noteID.startsWith("C")) {
+        if (show.value.noteID.startsWith("C")) {
+            void (async () => {
+                if (user.value.loggedIn) {
+                    await refreshOpenedNote(show.value.noteID);
+                }
+                try {
+                    setNoteDetails(loadNoteById(show.value.noteID));
+                } catch {
+                    if (user.value.loggedIn) {
+                        await loadDetailsHandler();
+                    }
+                }
+            })();
+            return;
+        }
+        if (show.value.noteID.startsWith("L")) {
             try {
                 setNoteDetails(loadNoteById(show.value.noteID));
             } catch {
-                if (user.value.loggedIn) {
-                    loadDetailsHandler();
-                }
+                // local missing
             }
             return;
         }
         if (user.value.loggedIn) {
-            loadDetailsHandler();
+            void loadDetailsHandler();
         } else {
             setNoteDetails(loadLocalNote(show.value.noteID));
         }
-    }, [show.value.noteID, requestedUpdate.value]);
+    }, [show.value.noteID, requestedUpdate.value, user.value.loggedIn]);
 
     return (
         <Frame

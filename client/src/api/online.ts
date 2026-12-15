@@ -14,6 +14,17 @@ export interface OnlineCache {
     conflict: boolean;
     shared: boolean;
     share_token: string | null;
+    offline?: boolean;
+}
+
+export type NoteBadge = "conflict" | "offline" | "pending" | "shared" | "online";
+
+export function noteBadge(record: Pick<OnlineCache, "conflict" | "dirty" | "shared" | "offline">): NoteBadge {
+    if (record.conflict) return "conflict";
+    if (record.offline) return "offline";
+    if (record.dirty) return "pending";
+    if (record.shared) return "shared";
+    return "online";
 }
 
 export const NOTE_INDEX_KEY = "note-index";
@@ -86,6 +97,7 @@ export function onlineRecordFromServer(note: NoteDTO, baseText?: string): Online
         conflict: false,
         shared: note.shared,
         share_token: note.share_token ?? null,
+        offline: false,
     };
 }
 
@@ -122,6 +134,7 @@ export function promoteLocalToOnlineRecord(
         conflict: false,
         shared: server.shared,
         share_token: server.share_token ?? null,
+        offline: false,
     };
 }
 

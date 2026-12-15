@@ -1,15 +1,15 @@
 import './App.css';
 
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { signal } from '@preact/signals-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { signal, type Signal } from '@preact/signals-react';
 import { useSignals } from "@preact/signals-react/runtime";
-
-import { type NoteResponse } from './api/api';
 
 import Spinner from './components/Spinner/Spinner';
 import TitleBar from './components/TitleBar/TitleBar'
 import { resumeSession } from './components/common/utils';
-import { loadLocalNotes } from './api/local';
+import { loadNoteListItems, type NoteListItem } from './api/local';
+import { pullNotesFromServer, refreshOpenedNote } from './api/sync';
+import { installSyncTriggers } from './api/syncTriggers';
 
 const EventList = lazy( () => import('./components/NoteList/NoteList'));
 const DetailCard = lazy(() => import('./components/DetailCard/DetailCard'));
@@ -32,9 +32,43 @@ function App() {
 
     const [errorVisible, setErrorVisible] = useState(false);
     const [serverError, setServerError] = useState("");
-    const [events, setEvents] = useState(new Array<NoteResponse>());
+    const [events, setEvents] = useState(new Array<NoteListItem>());
+    const pullInFlight = useRef<Promise<void> | null>(null);
 
-    const updateNotesHandler = updateNotes(setEvents);
+    const refreshList = () => {
+        setEvents(loadNoteListItems());
+    };
+
+    const pullAndRefresh = async (): Promise<void> => {
+        if (!user.value.loggedIn) {
+            refreshList();
+            return;
+        }
+        if (pullInFlight.current) {
+            await pullInFlight.current;
+            refreshList();
+            return;
+        }
+        const run = (async () => {
+            try {
+                await pullNotesFromServer();
+            } catch (error) {
+                // Offline/other failures keep local list; next trigger retries.
+                console.warn("note sync failed", error);
+            }
+        })();
+        pullInFlight.current = run;
+        try {
+            await run;
+        } finally {
+            if (pullInFlight.current === run) {
+                pullInFlight.current = null;
+            }
+        }
+        refreshList();
+    };
+
+    const updateNotesHandler = updateNotes(setEvents, user, pullAndRefresh);
 
     useEffect(() => {
         updateNotesHandler();
@@ -44,12 +78,31 @@ function App() {
         resumeSession(setServerError, setErrorVisible, user, showLogin, requestedUpdate);
     }, []);
 
+    useEffect(() => {
+        if (!user.value.loggedIn) return;
+        return installSyncTriggers({
+            windowTarget: window,
+            documentTarget: document,
+            onTrigger: () => { void pullAndRefresh(); },
+        });
+    }, [user.value.loggedIn]);
+
+    const openNote = async (id: string) => {
+        show.value = { noteID: id, view: show.value.view == "inspect" ? "inspect" : "" };
+        if (user.value.loggedIn && id.startsWith("C")) {
+            await refreshOpenedNote(id);
+            refreshList();
+        } else {
+            refreshList();
+        }
+    };
+
     return (
         <>
             <div className='view'>
                 <TitleBar title='Note Light' showLogin={showLogin} user={user} show={show} requestedUpdate={requestedUpdate}/>
                 <Suspense fallback={<Spinner />}>
-                    <EventList show={show} items={events} update={ updateNotesHandler } />
+                    <EventList show={show} items={events} onOpenNote={ (id) => { void openNote(id); } } />
                 </Suspense>
                 <Suspense fallback={<Spinner />}>
                     {(show.value.noteID != "none" && show.value.view == "" ) &&
@@ -78,20 +131,29 @@ function App() {
 export default App
 
 
-function updateNotes(setEvents: React.Dispatch<React.SetStateAction<NoteResponse[]>>): () => Promise<void> {
+function updateNotes(
+    setEvents: React.Dispatch<React.SetStateAction<NoteListItem[]>>,
+    user: Signal<{username: string, loggedIn: boolean, role: string}>,
+    pullAndRefresh: () => Promise<void>,
+): () => Promise<void> {
     return async () => {
         if (loadingEvents.value == true) {
             return;
         }
         loadingEvents.value = true;
         try {
-            // Ticket 08: the note list renders from the local index (mix of L and C
-            // records) and does not branch on signed-in state.
-            setEvents(loadLocalNotes());
+            // Unified list: local index mixes L and C records. When signed in,
+            // pull remote notes and reconcile before reading.
+            if (user.value.loggedIn) {
+                await pullAndRefresh();
+            } else {
+                setEvents(loadNoteListItems());
+            }
         } catch (error: unknown) {
             console.warn(error);
-            setEvents([]);
+            setEvents(loadNoteListItems());
         }
         loadingEvents.value = false;
     };
 }
+

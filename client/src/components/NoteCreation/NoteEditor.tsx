@@ -15,6 +15,7 @@ import { editLocalNote, loadNoteById, removeLocalRecord, saveLocalNote } from ".
 import { promoteLocalNoteToServer, saveOnlineNoteToServer } from "../../api/notes";
 import { addToNoteIndex, loadOnlineNote, msToSeconds, saveOnlineNote, secondsToMs } from "../../api/online";
 import { ApiError } from "../../api/client";
+import { pullNotesFromServer } from "../../api/sync";
 
 
 const loadingEvents = signal(false);
@@ -113,10 +114,10 @@ function NoteEditor ({show, user, update}: Props) {
             setModifiedDt(msToSeconds(next.modified_at));
             const pushed = await saveOnlineNoteToServer(noteID);
             if (!pushed.ok && pushed.kind === "offline") {
-                // Mark offline by keeping dirty; ticket 09 owns badge UI details.
+                // Keep dirty and mark offline (sync module owns badge).
                 const current = loadOnlineNote(noteID);
                 if (current) {
-                    saveOnlineNote({ ...current, dirty: true });
+                    saveOnlineNote({ ...current, dirty: true, offline: true });
                 }
             }
             if (!pushed.ok && pushed.kind === "conflict") {
@@ -129,7 +130,16 @@ function NoteEditor ({show, user, update}: Props) {
                         revision: pushed.server.revision,
                         dirty: true,
                         conflict: true,
+                        offline: false,
                     });
+                }
+            }
+            if (pushed.ok) {
+                // Trigger: after a successful online-note save.
+                try {
+                    await pullNotesFromServer();
+                } catch (error) {
+                    console.warn("post-save sync failed", error);
                 }
             }
             await update();

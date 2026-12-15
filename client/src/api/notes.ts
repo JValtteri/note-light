@@ -78,6 +78,7 @@ export async function saveOnlineNoteToServer(id: string): Promise<SaveOnlineResu
                 conflict: false,
                 shared: server.shared,
                 share_token: server.share_token ?? null,
+                offline: false,
             };
             saveOnlineNote(next);
             return { ok: true, record: next };
@@ -87,6 +88,10 @@ export async function saveOnlineNoteToServer(id: string): Promise<SaveOnlineResu
                 return { ok: false, kind: "conflict", server: error.serverNote };
             }
             if (isConnectivityError(error)) {
+                const current = loadOnlineNote(id);
+                if (current) {
+                    saveOnlineNote({ ...current, offline: true });
+                }
                 return { ok: false, kind: "offline", error: toError(error) };
             }
             return { ok: false, kind: "error", error: toError(error) };

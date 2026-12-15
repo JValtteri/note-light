@@ -93,6 +93,7 @@ describe("online cache records", () => {
             conflict: false,
             shared: false,
             share_token: null,
+            offline: false,
         });
     });
 

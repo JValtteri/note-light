@@ -8,23 +8,37 @@ import Frame from '../common/Frame/Frame';
 import ListCard from '../common/ListCard/ListCard';
 import AddCard from '../AddCard/AddCard';
 
-import type { NoteResponse } from '../../api/api';
+import type { NoteListItem } from '../../api/local';
 import { posixToDateAndTime } from '../../utils/utils';
+import { useTranslation } from '../../context/TranslationContext';
 
 
 interface Props {
-    items: NoteResponse[];
+    items: NoteListItem[];
     show: Signal<{noteID: string, view: string}>;
-    update: ()=>Promise<void>
+    onOpenNote: (id: string) => void;
 }
 
-function NoteList({items, show, update}: Props) {
+function NoteList({items, show, onOpenNote}: Props) {
     useSignals();
+    const { t } = useTranslation();
 
-    items = items.sort( (b, a) => a.DtModified - b.DtModified );
+    const sorted = [...items].sort( (b, a) => a.DtModified - b.DtModified );
     const children: ReactNode[] = (
-        items.map( (item: NoteResponse) => {
-            return makeListElement(item, show, update);
+        sorted.map( (item: NoteListItem) => {
+            return (
+                <ListCard
+                    title={item.Title}
+                    modifiedTime={posixToDateAndTime(item.DtModified)}
+                    desc={""}
+                    key={item.ID}
+                    onClick={ () => { onOpenNote(item.ID); } }
+                    selected={ show.value.noteID == item.ID }
+                    className={ "event-list-card" }
+                    badge={item.badge}
+                    badgeLabel={item.badge ? t(`note.${item.badge}`) : undefined}
+                />
+            );
         })
     );
     return (
@@ -42,36 +56,3 @@ export default NoteList;
 
 
 const showEditor = () => ({noteID: "none", view: "editor"});
-
-function makeListElement(
-    item: NoteResponse,
-    show: Signal<{noteID: string, view: string}>,
-    update: ()=>Promise<void>
-) {
-    try {
-        return makeCard(item, show, update);
-    } catch {
-        return makeCard(item, show, update);
-    }
-};
-
-const makeCard = (note: NoteResponse, show: Signal, update: ()=>Promise<void> ) => (
-    <ListCard
-        title={note.Title}
-        modifiedTime={posixToDateAndTime(note.DtModified)}
-        desc={""}
-        key={note.ID}
-        onClick={ () => {
-            show.value = showIndex(note.ID, show)
-            update();
-        } }
-        selected={ show.value.noteID == note.ID }
-        className={ "event-list-card" }
-    />
-)
-
-const showIndex = (id: string, show: Signal) => (
-    {
-        noteID: id,
-        view: show.value.view == "inspect" ? "inspect" : ""
-    });

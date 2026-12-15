@@ -2,7 +2,18 @@ import { setTitle } from "../components/common/utils";
 import { setLocalStorage, getLocalStorage, clearLocalStorage } from "../utils/local_storage";
 import { base64, decode64, posixNow } from "../utils/utils";
 import type { NoteListResponse, NoteResponse } from "./api";
-import { loadOnlineNote, onlineRecordToNoteResponse, parseNoteIndex, removeFromNoteIndex } from "./online";
+import {
+    loadOnlineNote,
+    noteBadge,
+    onlineRecordToNoteResponse,
+    parseNoteIndex,
+    removeFromNoteIndex,
+    type NoteBadge,
+} from "./online";
+
+export type NoteListItem = NoteResponse & {
+    badge?: NoteBadge;
+};
 
 export function saveLocalNote(text: string, createdDt: number): string {
     const id = `L${createdDt}`;
@@ -20,15 +31,15 @@ export function editLocalNote(text: string, createdDt: number, id: string): void
     setLocalStorage(id, `${createdDt};${posixNow()};${base64(text)}`);
 }
 
-export function loadLocalNotes(): NoteListResponse {
+export function loadNoteListItems(): NoteListItem[] {
     const rawIndex = getLocalStorage("note-index");
     if (rawIndex == "") return [];
     const index = parseNoteIndex(rawIndex);
-    const notes: NoteListResponse = [];
+    const notes: NoteListItem[] = [];
     for (const noteId of index) {
         if (!noteId) continue;
         try {
-            const note = loadNoteById(noteId);
+            const note = loadNoteListItemById(noteId);
             if (note) notes.push(note);
         } catch (error) {
             console.warn(`Failed to load note ${noteId}`, error);
@@ -37,13 +48,24 @@ export function loadLocalNotes(): NoteListResponse {
     return notes;
 }
 
+export function loadLocalNotes(): NoteListResponse {
+    return loadNoteListItems();
+}
+
 export function loadNoteById(id: string): NoteResponse {
+    return loadNoteListItemById(id);
+}
+
+export function loadNoteListItemById(id: string): NoteListItem {
     if (id.startsWith("C")) {
         const record = loadOnlineNote(id);
         if (!record) {
             throw new Error(`No online note: ${id}`);
         }
-        return onlineRecordToNoteResponse(record);
+        return {
+            ...onlineRecordToNoteResponse(record),
+            badge: noteBadge(record),
+        };
     }
     return loadLocalNote(id);
 }
