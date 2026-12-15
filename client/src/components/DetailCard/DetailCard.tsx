@@ -12,7 +12,9 @@ import { useTranslation } from '../../context/TranslationContext';
 import Frame from "../common/Frame/Frame";
 import ConfirmDialog from '../common/ConfirmDialog/ConfirmDialog';
 import MarkdownRenderer from '../MarkdownRenderer/MarkdownRenderer';
-import { deleteLocalNote, loadLocalNote } from '../../api/local';
+import { deleteLocalNote, loadLocalNote, loadNoteById } from '../../api/local';
+import { deleteNoteOnline } from '../../api/client';
+import { removeOnlineNote, removeFromNoteIndex } from '../../api/online';
 
 
 
@@ -38,14 +40,26 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
     const handleDeleteEvent = () => {
         const targetID = show.value.noteID;
         handleClose();
+        if (targetID.startsWith("C")) {
+            void deleteNoteOnline(targetID)
+                .then(() => {
+                    removeOnlineNote(targetID);
+                    removeFromNoteIndex(targetID);
+                    requestUpdate();
+                })
+                .catch((error: unknown) => {
+                    console.warn(error);
+                });
+            return;
+        }
         if (targetID[0] != "L") {
             try {
                 deleteNote(targetID)
                     .then( () => {
                         requestUpdate();
                     });
-            } catch (error: any) {
-                console.warn(error.message);
+            } catch (error: unknown) {
+                console.warn(error);
             }
         } else {
             deleteLocalNote(targetID);
@@ -54,6 +68,17 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
     }
 
     useEffect(() => {
+        if (show.value.noteID === "none") return;
+        if (show.value.noteID.startsWith("L") || show.value.noteID.startsWith("C")) {
+            try {
+                setNoteDetails(loadNoteById(show.value.noteID));
+            } catch {
+                if (user.value.loggedIn) {
+                    loadDetailsHandler();
+                }
+            }
+            return;
+        }
         if (user.value.loggedIn) {
             loadDetailsHandler();
         } else {

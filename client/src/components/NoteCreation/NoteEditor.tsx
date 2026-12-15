@@ -6,16 +6,17 @@ import { signal, type Signal } from "@preact/signals-react";
 
 import { posixToDateAndTime, posixNow } from "../../utils/utils";
 import type { NoteResponse } from "../../api/api";
-import { makeNote, editNote } from "../../api/api";
-import { loadDetails, setTitle } from "../common/utils";
+import { loadDetails } from "../common/utils";
 import { useTranslation } from "../../context/TranslationContext";
 
 import Frame from "../common/Frame/Frame";
 import Popup from "../Popup/Popup";
-import { editLocalNote, loadLocalNote, saveLocalNote } from "../../api/local";
+import { editLocalNote, loadNoteById, removeLocalRecord, saveLocalNote } from "../../api/local";
+import { promoteLocalNoteToServer, saveOnlineNoteToServer } from "../../api/notes";
+import { addToNoteIndex, loadOnlineNote, msToSeconds, saveOnlineNote, secondsToMs } from "../../api/online";
+import { ApiError } from "../../api/client";
 
 
-const timeslotSignal = signal<Map<number, {"Size": number}>>(new Map());
 const loadingEvents = signal(false);
 
 interface Props {
@@ -31,7 +32,7 @@ function NoteEditor ({show, user, update}: Props) {
     // Input state information
     const [noteTitle, setNoteTitle] = useState("");
     const [createdDt, setCreatedDt] = useState(0);
-    const [modifiedDt,   setModifiedDt]   = useState(0);
+    const [,   setModifiedDt]   = useState(0);
     const [noteText, setNoteText]   = useState("");
 
     // State info for editing event
@@ -58,8 +59,13 @@ function NoteEditor ({show, user, update}: Props) {
         setnoteID(show.value.noteID);
         if (show.value.noteID == "none") {
             clearForm();
-        } else if (show.value.noteID[0] == "L") {
-            setNoteDetails(loadLocalNote(show.value.noteID));
+        } else if (show.value.noteID[0] == "L" || show.value.noteID[0] == "C") {
+            try {
+                setNoteDetails(loadNoteById(show.value.noteID));
+            } catch {
+                // fall back to server fetch for online notes
+                loadDetailsHandler();
+            }
         } else {
             loadDetailsHandler();
         }
@@ -77,55 +83,111 @@ function NoteEditor ({show, user, update}: Props) {
         populateForm();
     }, [show.value.noteID])
 
-    const handleSaveNote = (online: boolean) => {
-        try {
-            if (noteID == "none") {
-                if (online) {
-                    try {
-                        makeNote(setTitle(noteText), noteText, createdDt, modifiedDt)
-                            .then( (value ) => {
-                                removeWrongLabelFromInputs(dateInput, startInput, endInput);
-                                setDialogText(`Event created.\nEvent ID: ${value.NoteID}\n${value.Error}`);
-                                clearForm();
-                                hideEditor(show);
-                                update();
-                        });
-                    } catch (error: any) {
-                        setDialogText( `${error.message}\n`);
-                        console.warn(error.message);
-                    }
-                } else {
-                    const now = posixNow();
-                    saveLocalNote(noteText, now);
-                    show.value = {"noteID": `L${now}`, view: ""};
-                    update();
-                }
-            } else {
-                if (online) {
-                    try {
-                        editNote(noteID, setTitle(noteText), noteText, createdDt, modifiedDt)
-                            .then( (value ) => {
-                                removeWrongLabelFromInputs(dateInput, startInput, endInput);
-                                setDialogText(`Event created.\nEvent ID: ${value.NoteID}\n${value.Error}`);
-                                clearForm();
-                                hideEditor(show);
-                                update();
-                        });
-                    } catch (error: any) {
-                        setDialogText( `${error.message}\n`);
-                        console.warn(error.message);
-                    }
-                    setConfirmationDialogVisible(true);
-                } else {
-                    editLocalNote(noteText, createdDt, noteID);
-                    update();
+    const saveLocal = async (): Promise<string> => {
+        if (noteID == "none") {
+            const now = posixNow();
+            const id = saveLocalNote(noteText, now);
+            show.value = {"noteID": id, view: "editor"};
+            setnoteID(id);
+            setCreatedDt(now);
+            setModifiedDt(now);
+            await update();
+            return id;
+        }
+        if (noteID.startsWith("L")) {
+            editLocalNote(noteText, createdDt, noteID);
+            setModifiedDt(posixNow());
+            await update();
+            return noteID;
+        }
+        // Online note: local save always happens, then push.
+        const existing = loadOnlineNote(noteID);
+        if (existing) {
+            const next = {
+                ...existing,
+                text: noteText,
+                modified_at: secondsToMs(posixNow()),
+                dirty: true,
+            };
+            saveOnlineNote(next);
+            setModifiedDt(msToSeconds(next.modified_at));
+            const pushed = await saveOnlineNoteToServer(noteID);
+            if (!pushed.ok && pushed.kind === "offline") {
+                // Mark offline by keeping dirty; ticket 09 owns badge UI details.
+                const current = loadOnlineNote(noteID);
+                if (current) {
+                    saveOnlineNote({ ...current, dirty: true });
                 }
             }
+            if (!pushed.ok && pushed.kind === "conflict") {
+                // Ticket 10 owns rebase/conflict UI. Keep dirty and store server revision/base.
+                const current = loadOnlineNote(noteID);
+                if (current) {
+                    saveOnlineNote({
+                        ...current,
+                        base_text: pushed.server.text,
+                        revision: pushed.server.revision,
+                        dirty: true,
+                        conflict: true,
+                    });
+                }
+            }
+            await update();
+            return noteID;
+        }
+        return noteID;
+    };
 
+    const handleSave = () => {
+        try {
+            void saveLocal().catch((error: unknown) => {
+                console.error(error);
+                setDialogText(error instanceof Error ? error.message : String(error));
+                setConfirmationDialogVisible(true);
+            });
         } catch (error) {
             console.error(error);
-            console.error(`Failed to create timestamp from: '${createdDt}', '${modifiedDt}'`);
             labelInputsAsWrong(dateInput, startInput, endInput);
+        }
+    };
+
+    const handleSaveOnServer = async () => {
+        try {
+            let localId = noteID;
+            let createdSeconds = createdDt;
+            if (noteID === "none") {
+                createdSeconds = posixNow();
+                localId = saveLocalNote(noteText, createdSeconds);
+                setnoteID(localId);
+                setCreatedDt(createdSeconds);
+                setModifiedDt(createdSeconds);
+                show.value = { noteID: localId, view: "editor" };
+            } else if (localId.startsWith("L")) {
+                createdSeconds = createdDt || posixNow();
+                editLocalNote(noteText, createdSeconds, localId);
+            } else {
+                return;
+            }
+            const createdAtMs = secondsToMs(createdSeconds);
+            const promoted = await promoteLocalNoteToServer(localId, noteText, createdAtMs);
+            if (!promoted.ok) {
+                const message = promoted.error instanceof ApiError ? promoted.error.message : t("note.save-on-server-failed");
+                setDialogText(message || t("note.save-on-server-failed"));
+                setConfirmationDialogVisible(true);
+                await update();
+                return;
+            }
+            saveOnlineNote(promoted.record);
+            addToNoteIndex(promoted.record.id);
+            removeLocalRecord(localId);
+            setnoteID(promoted.record.id);
+            show.value = { noteID: promoted.record.id, view: "editor" };
+            setNoteDetails(loadNoteById(promoted.record.id));
+            await update();
+        } catch (error) {
+            console.error(error);
+            setDialogText(t("note.save-on-server-failed"));
+            setConfirmationDialogVisible(true);
         }
     };
 
@@ -134,7 +196,6 @@ function NoteEditor ({show, user, update}: Props) {
         setNoteText("");
         setCreatedDt(0);
         setModifiedDt(0);
-        timeslotSignal.value = new Map()
     };
 
     const populateForm = () => {
@@ -149,6 +210,8 @@ function NoteEditor ({show, user, update}: Props) {
             console.log(`Loaded Set ${noteDetails.DtCreated}`)
         }
     };
+
+    const canSaveOnServer = user.value.loggedIn && (noteID === "none" || noteID.startsWith("L"));
 
     return (
         <>
@@ -180,9 +243,14 @@ function NoteEditor ({show, user, update}: Props) {
                 <textarea id="event-desctiption" value={noteText} onChange={e => setNoteText(e.target.value)} required></textarea>
 
                 <div className="buttons editor-buttons">
-                    <button id="publish" className="selected"  onClick={ () => handleSaveNote(user.value.loggedIn) }>
+                    <button id="publish" className="selected"  onClick={ handleSave }>
                         {t("common.save")}
                     </button>
+                    {canSaveOnServer && (
+                        <button id="save-server" onClick={ () => void handleSaveOnServer() }>
+                            {t("note.save-on-server")}
+                        </button>
+                    )}
                 </div>
             </Frame>
             <Popup show={confiramtionDialogVisible} onHide={() => setConfirmationDialogVisible(false)}>
@@ -205,8 +273,3 @@ function labelInputsAsWrong(dateInput: HTMLElement | null, startInput: HTMLEleme
     endInput?.classList.add("wrong");
 }
 
-function removeWrongLabelFromInputs(dateInput: HTMLElement | null, startInput: HTMLElement | null, endInput: HTMLElement | null) {
-    dateInput?.classList.remove("wrong");
-    startInput?.classList.remove("wrong");
-    endInput?.classList.remove("wrong");
-}

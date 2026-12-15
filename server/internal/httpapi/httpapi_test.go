@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/JValtteri/note-light/server/internal/auth"
+	"github.com/JValtteri/note-light/server/internal/notes"
 	"github.com/JValtteri/note-light/server/internal/ratelimiter"
 	"github.com/JValtteri/note-light/server/internal/store"
 )
@@ -24,6 +25,7 @@ type testEnv struct {
 	handler   http.Handler
 	store     *store.Store
 	auth      *auth.Service
+	notes     *notes.Service
 	setup     *auth.SetupToken
 	sourceDir string
 }
@@ -76,6 +78,9 @@ func newTestEnv(t *testing.T, mutate func(*Options)) *testEnv {
 	if mutate != nil {
 		mutate(&opts)
 	}
+	if opts.Notes == nil {
+		opts.Notes = notes.NewService(st, notes.Config{MaxTextBytes: opts.RequestSizeLimit})
+	}
 	handler, err := New(opts)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -84,6 +89,7 @@ func newTestEnv(t *testing.T, mutate func(*Options)) *testEnv {
 		handler:   handler,
 		store:     st,
 		auth:      service,
+		notes:     opts.Notes,
 		setup:     setup,
 		sourceDir: sourceDir,
 	}

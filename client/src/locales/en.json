@@ -17,7 +17,15 @@
         "text": " ",
         "editing": "Editing",
         "created": "Created",
-        "modified": "Modified"
+        "modified": "Modified",
+        "save-on-server": "Save on server",
+        "saved-on-server": "Saved on server.",
+        "save-on-server-failed": "Could not save on server. The note is still local.",
+        "offline": "Offline",
+        "pending": "Pending",
+        "conflict": "Conflict",
+        "online": "Online",
+        "shared": "Shared"
     },
     "login": {
         "login": "Sign In",

@@ -12,6 +12,7 @@ import (
 	"github.com/JValtteri/note-light/server/internal/auth"
 	c "github.com/JValtteri/note-light/server/internal/config"
 	"github.com/JValtteri/note-light/server/internal/httpapi"
+	"github.com/JValtteri/note-light/server/internal/notes"
 	"github.com/JValtteri/note-light/server/internal/ratelimiter"
 	"github.com/JValtteri/note-light/server/internal/store"
 )
@@ -61,8 +62,13 @@ func Server() {
 
 	secureCookies := c.CONFIG.ENABLE_TLS || origin.Scheme == "https"
 
+	notesService := notes.NewService(st, notes.Config{
+		MaxTextBytes: c.CONFIG.REQUEST_SIZE_LIMIT,
+	})
+
 	handler, err := httpapi.New(httpapi.Options{
 		Auth:             authService,
+		Notes:            notesService,
 		Setup:            setupToken,
 		Origin:           origin,
 		SourceDir:        c.CONFIG.SOURCE_DIR,

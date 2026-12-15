@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { signal } from '@preact/signals-react';
 import { useSignals } from "@preact/signals-react/runtime";
 
-import { fetchNotes, type NoteResponse } from './api/api';
+import { type NoteResponse } from './api/api';
 
 import Spinner from './components/Spinner/Spinner';
 import TitleBar from './components/TitleBar/TitleBar'
@@ -83,26 +83,14 @@ function updateNotes(setEvents: React.Dispatch<React.SetStateAction<NoteResponse
         if (loadingEvents.value == true) {
             return;
         }
-        if (user.value.loggedIn == false) {
-            try {
-                const localEvent = loadLocalNotes();
-                setEvents(localEvent);
-            } catch {
-                setEvents([]);
-            }
-            loadingEvents.value = false;
-            return;
-        }
         loadingEvents.value = true;
         try {
-            await fetchNotes()
-                .then(value => {
-                    if (value != null) {
-                        setEvents(value);
-                    }
-                });
-        } catch (error: any) {
-            console.warn(error.message);
+            // Ticket 08: the note list renders from the local index (mix of L and C
+            // records) and does not branch on signed-in state.
+            setEvents(loadLocalNotes());
+        } catch (error: unknown) {
+            console.warn(error);
+            setEvents([]);
         }
         loadingEvents.value = false;
     };

@@ -119,6 +119,16 @@ export interface CreatedInvite {
     expires_at: number;
 }
 
+export interface NoteDTO {
+    id: string;
+    text: string;
+    created_at: number;
+    modified_at: number;
+    revision: number;
+    shared: boolean;
+    share_token: string | null;
+}
+
 /** Mint a single-use invite link. Admin only; the raw token is returned once. */
 export async function mintInvite(): Promise<CreatedInvite> {
     return await request<CreatedInvite>("/api/admin/invites", {
@@ -153,4 +163,63 @@ export async function registerWithInvite(
         },
         body: JSON.stringify({ username, password }),
     });
+}
+
+export async function listNotes(): Promise<NoteDTO[]> {
+    return await request<NoteDTO[]>("/api/notes", { method: "GET" });
+}
+
+export async function getNote(id: string): Promise<NoteDTO> {
+    return await request<NoteDTO>(`/api/notes/${encodeURIComponent(id)}`, { method: "GET" });
+}
+
+export async function createNote(
+    text: string,
+    created_at: number,
+    share?: boolean,
+): Promise<NoteDTO> {
+    return await request<NoteDTO>("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, created_at, ...(share === undefined ? {} : { share }) }),
+    });
+}
+
+export class NoteConflictError extends ApiError {
+    readonly serverNote: NoteDTO;
+    constructor(serverNote: NoteDTO) {
+        super(409, "conflict", "Note was changed on the server.");
+        this.name = "NoteConflictError";
+        this.serverNote = serverNote;
+    }
+}
+
+export async function updateNote(
+    id: string,
+    text: string,
+    base_revision: number,
+    share?: boolean,
+): Promise<NoteDTO> {
+    const response = await fetch(`/api/notes/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            text,
+            base_revision,
+            ...(share === undefined ? {} : { share }),
+        }),
+    });
+    if (response.status === 409) {
+        const serverNote = await response.json() as NoteDTO;
+        throw new NoteConflictError(serverNote);
+    }
+    if (!response.ok) {
+        throw await errorFromResponse(response);
+    }
+    return await response.json() as NoteDTO;
+}
+
+export async function deleteNoteOnline(id: string): Promise<void> {
+    await request<void>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

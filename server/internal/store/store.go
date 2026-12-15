@@ -21,6 +21,10 @@ var (
 	ErrUsernameTaken = errors.New("username taken")
 	// ErrAdminExists is returned when an admin already exists.
 	ErrAdminExists = errors.New("admin already exists")
+	// ErrNoteIDTaken is returned when a note ID already exists.
+	ErrNoteIDTaken = errors.New("note id taken")
+	// ErrRevisionConflict is returned when a note update's base revision is stale.
+	ErrRevisionConflict = errors.New("note revision conflict")
 )
 
 // User is a user row as stored in SQLite.
@@ -45,6 +49,17 @@ type Session struct {
 type SessionUser struct {
 	Session Session
 	User    User
+}
+
+// Note is a note row as stored in SQLite. Sharing lives in its own table and is
+// joined by callers that need it.
+type Note struct {
+	ID         string
+	UserID     string
+	Text       string
+	CreatedAt  int64
+	ModifiedAt int64
+	Revision   int64
 }
 
 // Store is a handle to the SQLite database.
@@ -341,4 +356,99 @@ func (s *Store) CountSessions(ctx context.Context) (int, error) {
 	var count int
 	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&count)
 	return count, err
+}
+
+const noteColumns = "id, user_id, text, created_at, modified_at, revision"
+
+func scanNote(row interface{ Scan(...any) error }) (Note, error) {
+	var n Note
+	err := row.Scan(&n.ID, &n.UserID, &n.Text, &n.CreatedAt, &n.ModifiedAt, &n.Revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Note{}, ErrNotFound
+	}
+	return n, err
+}
+
+// CreateNote inserts a note. A duplicate ID returns ErrNoteIDTaken.
+func (s *Store) CreateNote(ctx context.Context, n Note) error {
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO notes (id, user_id, text, created_at, modified_at, revision)
+VALUES (?, ?, ?, ?, ?, ?)`,
+		n.ID, n.UserID, n.Text, n.CreatedAt, n.ModifiedAt, n.Revision)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: notes.id") {
+		return ErrNoteIDTaken
+	}
+	return err
+}
+
+// GetNote returns one note owned by userID.
+func (s *Store) GetNote(ctx context.Context, userID, id string) (Note, error) {
+	return scanNote(s.db.QueryRowContext(ctx,
+		"SELECT "+noteColumns+" FROM notes WHERE id = ? AND user_id = ?", id, userID))
+}
+
+// ListNotes returns a user's notes, most recently modified first.
+func (s *Store) ListNotes(ctx context.Context, userID string) ([]Note, error) {
+	rows, err := s.db.QueryContext(ctx,
+		"SELECT "+noteColumns+" FROM notes WHERE user_id = ? ORDER BY modified_at DESC, id DESC",
+		userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	notes := []Note{}
+	for rows.Next() {
+		n, err := scanNote(rows)
+		if err != nil {
+			return nil, err
+		}
+		notes = append(notes, n)
+	}
+	return notes, rows.Err()
+}
+
+// UpdateNote applies a compare-and-swap update on revision inside one
+// BEGIN IMMEDIATE transaction. On a stale revision it returns the current row
+// together with ErrRevisionConflict so callers can return it to the client.
+func (s *Store) UpdateNote(
+	ctx context.Context,
+	userID, id string,
+	baseRevision, modifiedAt int64,
+	text string,
+) (Note, error) {
+	var updated Note
+	err := s.withImmediate(ctx, func(conn *sql.Conn) error {
+		current, err := scanNote(conn.QueryRowContext(ctx,
+			"SELECT "+noteColumns+" FROM notes WHERE id = ? AND user_id = ?", id, userID))
+		if err != nil {
+			return err
+		}
+		if current.Revision != baseRevision {
+			updated = current
+			return ErrRevisionConflict
+		}
+
+		if _, err := conn.ExecContext(ctx, `
+UPDATE notes SET text = ?, modified_at = ?, revision = revision + 1
+WHERE id = ? AND user_id = ?`,
+			text, modifiedAt, id, userID); err != nil {
+			return err
+		}
+
+		current.Text = text
+		current.ModifiedAt = modifiedAt
+		current.Revision++
+		updated = current
+		return nil
+	})
+	return updated, err
+}
+
+// DeleteNote removes one note owned by userID. It is idempotent: deleting a
+// missing note succeeds.
+func (s *Store) DeleteNote(ctx context.Context, userID, id string) error {
+	_, err := s.db.ExecContext(ctx,
+		"DELETE FROM notes WHERE id = ? AND user_id = ?", id, userID)
+	return err
 }

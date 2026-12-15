@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/JValtteri/note-light/server/internal/auth"
+	"github.com/JValtteri/note-light/server/internal/notes"
 	"github.com/JValtteri/note-light/server/internal/ratelimiter"
 )
 
 // Options configure the HTTP API.
 type Options struct {
 	Auth             *auth.Service
+	Notes            *notes.Service
 	Setup            *auth.SetupToken // nil when an admin already exists
 	Origin           *url.URL
 	SourceDir        string
@@ -29,6 +31,7 @@ type Options struct {
 // Handler is the constructed HTTP handler.
 type Handler struct {
 	auth             *auth.Service
+	notes            *notes.Service
 	setup            *auth.SetupToken
 	origin           *url.URL
 	sourceDir        string
@@ -45,6 +48,9 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Auth == nil {
 		return nil, errors.New("httpapi: auth service is required")
 	}
+	if opts.Notes == nil {
+		return nil, errors.New("httpapi: notes service is required")
+	}
 	if opts.Origin == nil {
 		return nil, errors.New("httpapi: origin URL is required")
 	}
@@ -57,6 +63,7 @@ func New(opts Options) (http.Handler, error) {
 
 	h := &Handler{
 		auth:             opts.Auth,
+		notes:            opts.Notes,
 		setup:            opts.Setup,
 		origin:           opts.Origin,
 		sourceDir:        opts.SourceDir,
@@ -84,6 +91,13 @@ func (h *Handler) routes() http.Handler {
 	api.HandleFunc("POST /api/admin/invites", h.handleMintInvite)
 	api.HandleFunc("GET /api/admin/invites", h.handleListInvites)
 	api.HandleFunc("DELETE /api/admin/invites/{id}", h.handleRevokeInvite)
+
+	api.HandleFunc("GET /api/notes", h.handleListNotes)
+	api.HandleFunc("POST /api/notes", h.handleCreateNote)
+	api.HandleFunc("GET /api/notes/{id}", h.handleGetNote)
+	api.HandleFunc("PUT /api/notes/{id}", h.handleUpdateNote)
+	api.HandleFunc("DELETE /api/notes/{id}", h.handleDeleteNote)
+
 	api.HandleFunc("/", h.handleAPINotFound)
 
 	mux := http.NewServeMux()

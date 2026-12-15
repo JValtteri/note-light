@@ -100,5 +100,19 @@
         "revoke": "Återkalla",
         "error-forbidden": "Administratörsbehörighet krävs.",
         "error-generic": "Det gick inte att läsa in inbjudningar. Försök igen."
+    },
+    "note": {
+        "text": " ",
+        "editing": "Redigerar",
+        "created": "Skapad",
+        "modified": "Ändrad",
+        "save-on-server": "Spara på servern",
+        "saved-on-server": "Sparad på servern.",
+        "save-on-server-failed": "Kunde inte spara på servern. Anteckningen är fortfarande lokal.",
+        "offline": "Offline",
+        "pending": "Väntar",
+        "conflict": "Konflikt",
+        "online": "På servern",
+        "shared": "Delad"
     }
 }

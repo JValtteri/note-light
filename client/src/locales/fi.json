@@ -17,7 +17,15 @@
         "text": " ",
         "editing": "Muokataan",
         "created": "Luotu",
-        "modified": "Muokattu"
+        "modified": "Muokattu",
+        "save-on-server": "Tallenna palvelimelle",
+        "saved-on-server": "Tallennettu palvelimelle.",
+        "save-on-server-failed": "Tallennus palvelimelle epäonnistui. Muistiinpano on yhä paikallinen.",
+        "offline": "Offline",
+        "pending": "Odottaa",
+        "conflict": "Ristiriita",
+        "online": "Palvelimella",
+        "shared": "Jaettu"
     },
     "login": {
         "login": "Kirjaudu",
