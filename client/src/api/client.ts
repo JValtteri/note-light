@@ -106,3 +106,51 @@ export async function setupAdmin(
         body: JSON.stringify({ username, password }),
     });
 }
+
+export interface Invite {
+    id: string;
+    created_at: number;
+    expires_at: number;
+    created_by: string;
+}
+
+export interface CreatedInvite {
+    token: string;
+    expires_at: number;
+}
+
+/** Mint a single-use invite link. Admin only; the raw token is returned once. */
+export async function mintInvite(): Promise<CreatedInvite> {
+    return await request<CreatedInvite>("/api/admin/invites", {
+        method: "POST",
+    });
+}
+
+/** List pending invites. Admin only; tokens are never included. */
+export async function listInvites(): Promise<Invite[]> {
+    return await request<Invite[]>("/api/admin/invites", {
+        method: "GET",
+    });
+}
+
+/** Revoke a pending invite. Admin only. */
+export async function revokeInvite(id: string): Promise<void> {
+    await request<void>(`/api/admin/invites/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+}
+
+/** Redeem an invite and create a User account. Signs the new User in. */
+export async function registerWithInvite(
+    token: string,
+    username: string,
+    password: string,
+): Promise<SessionResponse> {
+    return await request<SessionResponse>(`/api/auth/register/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ username, password }),
+    });
+}

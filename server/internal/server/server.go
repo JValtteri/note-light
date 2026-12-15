@@ -44,6 +44,7 @@ func Server() {
 			Parallelism: c.CONFIG.HASH_PARALLELISM,
 		},
 		SessionMaxAge: time.Duration(c.CONFIG.MAX_SESSION_AGE) * time.Second,
+		InviteTTL:     time.Duration(c.CONFIG.INVITE_TTL_HOURS) * time.Hour,
 	})
 
 	if _, err := authService.PruneExpiredSessions(ctx); err != nil {

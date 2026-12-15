@@ -132,6 +132,12 @@ func writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusGone, "setup_unavailable", "Setup has already been completed.")
 	case errors.Is(err, auth.ErrSetupTokenInvalid):
 		writeError(w, http.StatusGone, "token_expired", "The setup link is invalid or has already been used.")
+	case errors.Is(err, auth.ErrInviteUsed):
+		writeError(w, http.StatusGone, "invite_used", "This invite has already been used.")
+	case errors.Is(err, auth.ErrInviteExpired):
+		writeError(w, http.StatusGone, "invite_expired", "This invite has expired.")
+	case errors.Is(err, auth.ErrInviteInvalid):
+		writeError(w, http.StatusGone, "invite_invalid", "The invite link is invalid or has been revoked.")
 	default:
 		writeError(w, http.StatusInternalServerError, "internal_error", "Could not complete the request.")
 	}

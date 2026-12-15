@@ -13,11 +13,6 @@
         "username": "Användarnamn",
         "password": "Lösenord"
     },
-
-
-
-
-
     "login": {
         "login": "Logga In",
         "logout": "Logga Ut",
@@ -73,5 +68,37 @@
     "Error: Authentication failed": "Autentisering misslyckades",
     "Username length must be at least 4 characters": "Användarnamnet måste vara minst 4 tecken",
     "Password length must be at least 3 characters": "Lösenordet måste vara minst 3 tecken",
-    "error creating client: error: client email not unique": "Användarnamnet är redan registrerat"
+    "error creating client: error: client email not unique": "Användarnamnet är redan registrerat",
+    "invite": {
+        "title": "Skapa ditt konto",
+        "description": "Välj ett användarnamn och lösenord för att gå med i den här Note Light-instansen. Inbjudningslänken fungerar en gång.",
+        "username": "Användarnamn",
+        "password": "Lösenord",
+        "confirm-password": "Bekräfta lösenord",
+        "submit": "Skapa konto",
+        "error-mismatch": "Lösenorden matchar inte.",
+        "error-username": "Användarnamnet ska vara 3–32 tecken och får innehålla bokstäver, siffror och . _ - @.",
+        "error-password": "Lösenordet ska vara 4–120 tecken.",
+        "error-taken": "Användarnamnet är redan taget.",
+        "error-used": "Den här inbjudan har redan använts.",
+        "error-expired": "Den här inbjudan har gått ut.",
+        "error-invalid": "Inbjudningslänken är ogiltig eller har återkallats.",
+        "error-generic": "Det gick inte att skapa kontot. Försök igen."
+    },
+    "admin": {
+        "invites": "Inbjudningar",
+        "create-invite": "Skapa inbjudan",
+        "refresh": "Uppdatera",
+        "invite-created": "Inbjudningslänk (visas en gång):",
+        "copy": "Kopiera",
+        "copied": "Kopierad",
+        "invite-once": "Kopiera länken nu. Den visas inte igen.",
+        "no-invites": "Inga väntande inbjudningar.",
+        "created": "Skapad",
+        "expires": "Går ut",
+        "created-by": "Skapad av",
+        "revoke": "Återkalla",
+        "error-forbidden": "Administratörsbehörighet krävs.",
+        "error-generic": "Det gick inte att läsa in inbjudningar. Försök igen."
+    }
 }

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { TranslationProvider } from './context/TranslationContext.tsx';
 import Setup from './views/Setup/Setup.tsx';
+import Invite from './views/Invite/Invite.tsx';
 
 
 function rootView() {
@@ -13,6 +14,10 @@ function rootView() {
   if (setupMatch) {
     // Setup tokens are base64url, so the path segment is used as-is.
     return <Setup token={setupMatch[1]} />;
+  }
+  const inviteMatch = window.location.pathname.match(/^\/invite\/([^/]+)\/?$/);
+  if (inviteMatch) {
+    return <Invite token={inviteMatch[1]} />;
   }
   return <App />;
 }

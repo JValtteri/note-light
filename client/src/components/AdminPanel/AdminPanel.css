@@ -1,0 +1,55 @@
+.admin-panel {
+    margin-top: 0.5em;
+}
+
+.invite-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.invite-result {
+    margin: 10px 0;
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    text-align: left;
+}
+
+.invite-link-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 6px;
+    flex-wrap: wrap;
+}
+
+.invite-link {
+    word-break: break-all;
+    font-size: 0.9em;
+}
+
+.invite-list {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    text-align: left;
+}
+
+.invite-list th,
+.invite-list td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: top;
+}
+
+.invite-empty {
+    color: var(--small-font-color);
+    margin-top: 10px;
+}
+
+.invite-error {
+    color: var(--warning-color);
+    margin-top: 8px;
+}

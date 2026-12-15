@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 
-import { ApiError, getSession, login, logout, setupAdmin } from './client';
+import { ApiError, getSession, listInvites, login, logout, mintInvite, registerWithInvite, revokeInvite, setupAdmin } from './client';
 
 const originalFetch = globalThis.fetch;
 
@@ -147,5 +147,67 @@ describe("setupAdmin", () => {
         expect(apiError.status).toBe(409);
         expect(apiError.code).toBe("username_taken");
         expect(apiError.message).toBe("That username is already taken.");
+    });
+});
+
+describe("mintInvite", () => {
+    test("posts to admin invites and returns the one-time token", async () => {
+        const body = { token: "abc", expires_at: 456 };
+        const mock = mockFetch(new Response(JSON.stringify(body), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(mintInvite()).resolves.toEqual(body);
+        expect(mock).toHaveBeenCalledWith("/api/admin/invites", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
+        }));
+    });
+});
+
+describe("listInvites", () => {
+    test("loads pending invites", async () => {
+        const body = [{ id: "i1", created_at: 1, expires_at: 2, created_by: "Admin" }];
+        const mock = mockFetch(new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(listInvites()).resolves.toEqual(body);
+        expect(mock).toHaveBeenCalledWith("/api/admin/invites", expect.objectContaining({
+            method: "GET",
+            credentials: "same-origin",
+        }));
+    });
+});
+
+describe("revokeInvite", () => {
+    test("deletes the invite by id", async () => {
+        const mock = mockFetch(new Response(null, { status: 204 }));
+
+        await expect(revokeInvite("a/b")).resolves.toBeUndefined();
+        expect(mock).toHaveBeenCalledWith("/api/admin/invites/a%2Fb", expect.objectContaining({
+            method: "DELETE",
+            credentials: "same-origin",
+        }));
+    });
+});
+
+describe("registerWithInvite", () => {
+    test("posts credentials to the invite route", async () => {
+        const body = { user: { id: "u2", username: "New", role: "user", created_at: 1 }, expires_at: 2 };
+        const mock = mockFetch(new Response(JSON.stringify(body), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(registerWithInvite("tok/en", "New", "secret")).resolves.toEqual(body);
+        expect(mock).toHaveBeenCalledWith("/api/auth/register/tok%2Fen", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: "New", password: "secret" }),
+        }));
     });
 });

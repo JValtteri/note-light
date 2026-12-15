@@ -13,6 +13,8 @@ import ConfirmDeleteDialog from '../ConfirmDeleteDialog/ConfirmDeleteDialog';
 
 import Spinner from '../Spinner/Spinner';
 const UserListView = lazy( () => import('../UserListView/UserListView'));
+const AdminPanel = lazy( () => import('../AdminPanel/AdminPanel'));
+import '../AdminPanel/AdminPanel.css';
 
 
 
@@ -228,7 +230,7 @@ function UserForm({user, show}: Props) {
                             id={"search-reservations"}
                             onClick={ handleEnableInspector }
                             className={adminMode==1 ? 'selected' : ''}
-                            >{t("tools.reservations")}</button>
+                            >{t("admin.invites")}</button>
                         <button
                             id={"users-reservations"}
                             hidden={ user.value.role != "admin" }
@@ -238,7 +240,7 @@ function UserForm({user, show}: Props) {
                     </div>
 
                     <div hidden={adminMode != 1}>
-                        Not Used
+                        <AdminPanel active={mode === 2 && adminMode === 1} />
                     </div>
 
                     <div hidden={adminMode != 2}>

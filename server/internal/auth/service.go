@@ -46,6 +46,9 @@ type Config struct {
 	MaxPasswordLength int
 	Hash              HashParams
 	SessionMaxAge     time.Duration
+	// InviteTTL is how long a minted invite stays redeemable. Zero means seven
+	// days.
+	InviteTTL time.Duration
 	// Now can be replaced in tests. Nil means time.Now.
 	Now func() time.Time
 }
@@ -59,6 +62,7 @@ type Service struct {
 	maxPasswordLength int
 	hash              HashParams
 	sessionMaxAge     time.Duration
+	inviteTTL         time.Duration
 	now               func() time.Time
 }
 
@@ -72,6 +76,10 @@ func NewService(st *store.Store, cfg Config) *Service {
 	if maxAge <= 0 {
 		maxAge = 30 * 24 * time.Hour
 	}
+	inviteTTL := cfg.InviteTTL
+	if inviteTTL <= 0 {
+		inviteTTL = defaultInviteTTL
+	}
 	return &Service{
 		store:             st,
 		minUsernameLength: cfg.MinUsernameLength,
@@ -80,6 +88,7 @@ func NewService(st *store.Store, cfg Config) *Service {
 		maxPasswordLength: cfg.MaxPasswordLength,
 		hash:              cfg.Hash,
 		sessionMaxAge:     maxAge,
+		inviteTTL:         inviteTTL,
 		now:               now,
 	}
 }

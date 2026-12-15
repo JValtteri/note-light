@@ -74,5 +74,37 @@
     "Error: Authentication failed": "Authentication failed",
     "Username length must be at least 4 characters": "Username length must be at least 4 characters",
     "Password length must be at least 3 characters": "Password length must be at least 3 characters",
-    "error creating client: error: client email not unique": "Email not unique"
+    "error creating client: error: client email not unique": "Email not unique",
+    "invite": {
+        "title": "Create your account",
+        "description": "Choose a username and password to join this Note Light instance. The invite link works once.",
+        "username": "Username",
+        "password": "Password",
+        "confirm-password": "Confirm password",
+        "submit": "Create account",
+        "error-mismatch": "Passwords do not match.",
+        "error-username": "Username must be 3–32 characters using letters, digits and . _ - @ only.",
+        "error-password": "Password must be 4–120 characters.",
+        "error-taken": "That username is already taken.",
+        "error-used": "This invite has already been used.",
+        "error-expired": "This invite has expired.",
+        "error-invalid": "This invite link is invalid or has been revoked.",
+        "error-generic": "Could not create the account. Try again."
+    },
+    "admin": {
+        "invites": "Invites",
+        "create-invite": "Create invite",
+        "refresh": "Refresh",
+        "invite-created": "Invite link (shown once):",
+        "copy": "Copy",
+        "copied": "Copied",
+        "invite-once": "Copy this link now. It will not be shown again.",
+        "no-invites": "No pending invites.",
+        "created": "Created",
+        "expires": "Expires",
+        "created-by": "Created by",
+        "revoke": "Revoke",
+        "error-forbidden": "Admin access is required.",
+        "error-generic": "Could not load invites. Try again."
+    }
 }
