@@ -472,6 +472,23 @@ func (s *Store) CountSessions(ctx context.Context) (int, error) {
 	return count, err
 }
 
+// UpdateUserPassword sets a new password hash for a user. Missing row returns
+// ErrNotFound.
+func (s *Store) UpdateUserPassword(ctx context.Context, userID, passwordHash string) error {
+	res, err := s.db.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ?", passwordHash, userID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 const noteColumns = "id, user_id, text, created_at, modified_at, revision"
 
 func scanNote(row interface{ Scan(...any) error }) (Note, error) {

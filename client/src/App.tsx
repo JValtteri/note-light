@@ -112,7 +112,7 @@ function App() {
                 </Suspense>
                 <Suspense fallback={<Spinner />}>
                     {["account", "inspect"].includes(show.value.view) &&
-                        <UserForm user={user} show={show} />}
+                        <UserForm user={user} show={show} requestedUpdate={requestedUpdate} />}
                 </Suspense>
             </div>
             <Suspense>

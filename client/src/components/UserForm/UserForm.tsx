@@ -1,10 +1,11 @@
 import './UserForm.css';
 
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { Signal } from "@preact/signals-react";
 import { useSignals } from '@preact/signals-react/runtime';
 
-import { deleteUser, editPassword } from '../../api/api';
+import { ApiError, changePassword, deleteAccount } from '../../api/client';
+import { clearOnlineCache, clearPendingOnlineDeletes } from '../../api/local';
 import { useTranslation } from '../../context/TranslationContext';
 
 import Frame from '../common/Frame/Frame';
@@ -20,9 +21,10 @@ import '../AdminPanel/AdminPanel.css';
 interface Props {
     user: Signal<{username: string, id: string, loggedIn: boolean, role: string}>;
     show: Signal<{noteID: string, view: string}>;
+    requestedUpdate?: Signal<boolean>;
 }
 
-function UserForm({user, show}: Props) {
+function UserForm({user, show, requestedUpdate}: Props) {
     useSignals();
     const {t} = useTranslation();
 
@@ -53,70 +55,79 @@ function UserForm({user, show}: Props) {
     }
 
     const handleDeleteSelf = async (password: string) => {
-        let resp = null;
         try {
-            resp = await deleteUser(user.value.username, password);
-            if (resp.Success) {
-                setPopupMessage("Success");
-                user.value = { username: "", loggedIn: false, role: ""};
-                show.value = {noteID: "none", view: ""}
-                setNewPassword("");
-                setNewPassword2("");
-                removeHighlights();
-            } else {
-                setPopupMessage(`Error: ${resp.Error}`);
-            }
+            await deleteAccount(password);
+            clearOnlineCache();
+            clearPendingOnlineDeletes();
+            localStorage.removeItem("note-notice");
+            user.value = { username: "", id: "", loggedIn: false, role: "" };
+            show.value = { noteID: "none", view: "" };
             setPassword("");
+            setNewPassword("");
+            setNewPassword2("");
+            removeHighlights();
             setShowDeleteDialog(false);
-        } catch (error: any) {
-            setPopupMessage(`Error: ${error.message}`);
-            console.warn(error.message);
+            if (requestedUpdate) {
+                requestedUpdate.value = !requestedUpdate.value;
+            }
+        } catch (error: unknown) {
+            setPopupMessage(errorMessage(error));
+            setShowPopup(true);
+            console.warn(error);
         }
-        setShowPopup(true);
     }
 
     const handleCloseConfirm = () => {
         setShowPopup(false);
-        if (user.value.username == "") {
-            handleClose();
+    }
+
+    const errorMessage = (error: unknown): string => {
+        if (error instanceof ApiError) {
+            if (error.code === "invalid_credentials") {
+                return t("user.current-password-wrong");
+            }
+            return error.message;
         }
+        if (error instanceof Error) {
+            return error.message;
+        }
+        return t("error.generic");
     }
 
     const handlePasswordChange = async () => {
-        if (user.value.username == undefined) {
-            return;
-        }
-        if (newPassword != newPassword2) {
+        if (newPassword !== newPassword2) {
             newPasswordField?.classList.add("wrong");
             newPasswordField2?.classList.add("wrong");
-            setPassword("");
+            setPopupMessage(t("user.password-mismatch"));
+            setShowPopup(true);
             return;
         }
         removeHighlights();
-        let resp = null;
         try {
-            resp = await editPassword(user.value.username, password, newPassword);
-            if (resp.Success) {
-                setPassword("");
-                setNewPassword("");
-                setNewPassword2("");
-                setPopupMessage("Success");
-            } else {
+            await changePassword(password, newPassword);
+            setPassword("");
+            setNewPassword("");
+            setNewPassword2("");
+            setPopupMessage(t("user.password-changed"));
+        } catch (error: unknown) {
+            if (error instanceof ApiError && error.code === "invalid_credentials") {
                 currentPasswordField?.classList.add("wrong");
+                setPopupMessage(t("user.current-password-wrong"));
+            } else if (error instanceof ApiError && error.code === "invalid_password") {
                 newPasswordField?.classList.add("wrong");
                 newPasswordField2?.classList.add("wrong");
-                setPopupMessage(`Error: ${resp.Error}`);
+                setPopupMessage(error.message);
+            } else {
+                setPopupMessage(errorMessage(error));
             }
-        } catch (error: any) {
-            setPopupMessage(`Error: ${error.message}`);
-            console.warn(error.message);
+            console.warn(error);
         }
         setShowPopup(true);
     }
 
 
     const isVisible = (show: Signal) => {
-        let visible = ["account", "inspect"].includes(show.value.view);
+        const visible = ["account", "inspect"].includes(show.value.view);
         return visible;
     }
 

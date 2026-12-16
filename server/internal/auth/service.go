@@ -312,7 +312,73 @@ func mapStoreError(err error) error {
 		return ErrUsernameTaken
 	case errors.Is(err, store.ErrAdminExists):
 		return ErrAdminExists
+	case errors.Is(err, store.ErrNotFound):
+		return ErrUserNotFound
 	default:
 		return err
 	}
+}
+
+// ChangePassword validates the current password, sets a new password hash,
+// invalidates all other sessions for the user, and creates a fresh current
+// session. The raw current session token is required so it can be rotated.
+func (s *Service) ChangePassword(ctx context.Context, userID, currentToken, currentPassword, newPassword string) (CreatedSession, error) {
+	if err := s.ValidatePassword(newPassword); err != nil {
+		return CreatedSession{}, err
+	}
+	user, err := s.store.GetUserByID(ctx, userID)
+	if errors.Is(err, store.ErrNotFound) {
+		return CreatedSession{}, ErrUserNotFound
+	}
+	if err != nil {
+		return CreatedSession{}, err
+	}
+	ok, err := VerifyPassword(currentPassword, user.PasswordHash)
+	if err != nil {
+		return CreatedSession{}, err
+	}
+	if !ok {
+		return CreatedSession{}, ErrInvalidCredentials
+	}
+
+	encoded, err := HashPassword(newPassword, s.hash)
+	if err != nil {
+		return CreatedSession{}, err
+	}
+	if err := s.store.UpdateUserPassword(ctx, userID, encoded); err != nil {
+		return CreatedSession{}, mapStoreError(err)
+	}
+	if _, err := s.store.DeleteUserSessions(ctx, userID); err != nil {
+		return CreatedSession{}, err
+	}
+
+	created, err := s.CreateSession(ctx, userID)
+	if err != nil {
+		return CreatedSession{}, err
+	}
+	created.Session.User = toPublicUser(user)
+	return created, nil
+}
+
+// DeleteOwnAccount verifies the current password and hard-deletes the user.
+// Cascades remove notes, shares, sessions, invites and resets.
+func (s *Service) DeleteOwnAccount(ctx context.Context, userID, password string) error {
+	user, err := s.store.GetUserByID(ctx, userID)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return err
+	}
+	ok, err := VerifyPassword(password, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrInvalidCredentials
+	}
+	if err := s.store.DeleteUser(ctx, userID); err != nil {
+		return mapStoreError(err)
+	}
+	return nil
 }

@@ -87,6 +87,8 @@ func (h *Handler) routes() http.Handler {
 	api.HandleFunc("POST /api/auth/login", h.handleLogin)
 	api.HandleFunc("POST /api/auth/logout", h.handleLogout)
 	api.HandleFunc("GET /api/auth/session", h.handleSession)
+	api.HandleFunc("POST /api/auth/password", h.handleChangePassword)
+	api.HandleFunc("POST /api/auth/account/delete", h.handleDeleteAccount)
 	api.HandleFunc("POST /api/auth/register/{invite}", h.handleRegister)
 	api.HandleFunc("POST /api/admin/invites", h.handleMintInvite)
 	api.HandleFunc("GET /api/admin/invites", h.handleListInvites)

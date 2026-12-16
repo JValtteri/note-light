@@ -27,6 +27,15 @@ type credentialsRequest struct {
 	Password string `json:"password"`
 }
 
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+type deleteAccountRequest struct {
+	Password string `json:"password"`
+}
+
 func (h *Handler) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if h.setup == nil {
 		writeError(w, http.StatusGone, "setup_unavailable", "Setup has already been completed.")
@@ -90,6 +99,81 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal_error", "Could not sign out.")
 		return
 	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthenticated", "Not signed in.")
+		return
+	}
+	session, err := h.auth.LookupSession(r.Context(), cookie.Value)
+	if err != nil {
+		if errors.Is(err, auth.ErrSessionInvalid) {
+			h.clearSessionCookie(w)
+			writeError(w, http.StatusUnauthorized, "unauthenticated", "Not signed in.")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal_error", "Could not load the session.")
+		return
+	}
+
+	var request changePasswordRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	created, err := h.auth.ChangePassword(r.Context(), session.User.ID, cookie.Value, request.CurrentPassword, request.NewPassword)
+	if err != nil {
+		switch {
+		case errors.Is(err, auth.ErrInvalidCredentials):
+			writeError(w, http.StatusUnauthorized, "invalid_credentials", "Invalid current password.")
+			return
+		default:
+			writeAuthError(w, err)
+			return
+		}
+	}
+
+	h.setSessionCookie(w, created.Token, created.Session.ExpiresAt)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthenticated", "Not signed in.")
+		return
+	}
+	session, err := h.auth.LookupSession(r.Context(), cookie.Value)
+	if err != nil {
+		if errors.Is(err, auth.ErrSessionInvalid) {
+			h.clearSessionCookie(w)
+			writeError(w, http.StatusUnauthorized, "unauthenticated", "Not signed in.")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal_error", "Could not load the session.")
+		return
+	}
+
+	var request deleteAccountRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	if err := h.auth.DeleteOwnAccount(r.Context(), session.User.ID, request.Password); err != nil {
+		switch {
+		case errors.Is(err, auth.ErrInvalidCredentials):
+			writeError(w, http.StatusUnauthorized, "invalid_credentials", "Invalid current password.")
+			return
+		default:
+			writeAuthError(w, err)
+			return
+		}
+	}
+
+	h.clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 

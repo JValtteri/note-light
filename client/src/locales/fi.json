@@ -54,7 +54,10 @@
         "new-password": "Uusi salasana",
         "confirm-password": "Vahvista salasana",
         "delete account": "Poista Tili",
-        "confirm delete account": "Vahvista Poisto"
+        "confirm delete account": "Vahvista Poisto",
+        "password-mismatch": "Salasanat eivät täsmää.",
+        "password-changed": "Salasana vaihdettu.",
+        "current-password-wrong": "Nykyinen salasana on virheellinen."
     },
     "tools": {
         "edit account": "Muokkaa Tiliä",
@@ -69,7 +72,8 @@
     },
     "error": {
         "missing name": "Anna **käyttäjätunnus** ja yritä uudelleen.",
-        "password-length": "Salasanan pituus {size} merkkiä"
+        "password-length": "Salasanan pituus {size} merkkiä",
+        "generic": "Jotain meni pieleen. Yritä uudelleen."
     },
     "warning": {
         "deleting": "Olet poistamassa",

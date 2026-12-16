@@ -40,7 +40,10 @@
         "new-password": "Nytt lösenord",
         "confirm-password": "Bekräfta lösenord",
         "delete account": "Radera konto",
-        "confirm delete account": "Bekräfta borttagning"
+        "confirm delete account": "Bekräfta borttagning",
+        "password-mismatch": "Lösenorden matchar inte.",
+        "password-changed": "Lösenordet har ändrats.",
+        "current-password-wrong": "Nuvarande lösenord är fel."
     },
     "tools": {
         "edit account": "Redigera konto",
@@ -55,7 +58,8 @@
     },
     "error": {
         "missing email": "Ange **namn** och försök igen",
-        "password-length": "Lösenordets längd {size} tecken"
+        "password-length": "Lösenordets längd {size} tecken",
+        "generic": "Något gick fel. Försök igen."
     },
     "warning": {
         "deleting": "Vill du ta bort",

@@ -99,3 +99,25 @@ export function removeLocalRecord(id: string): void {
     clearLocalStorage(id);
     removeFromNoteIndex(id);
 }
+
+/**
+ * Remove all cached online notes (C...) and their index entries. Keeps local
+ * (L...) notes. Used when the signed-in User is no longer valid (self-deletion).
+ */
+export function clearOnlineCache(): void {
+    const ids = parseNoteIndex(getLocalStorage("note-index"));
+    const remaining: string[] = [];
+    for (const id of ids) {
+        if (id.startsWith("C")) {
+            clearLocalStorage(id);
+        } else if (id) {
+            remaining.push(id);
+        }
+    }
+    setLocalStorage("note-index", remaining.join(";"));
+}
+
+export function clearPendingOnlineDeletes(): void {
+    clearLocalStorage("pending-online-deletes");
+}
+

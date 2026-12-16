@@ -32,7 +32,7 @@ func newTestService(t *testing.T) (*Service, *store.Store, *testClock) {
 		MaxUsernameLength: 32,
 		MinPasswordLength: 4,
 		MaxPasswordLength: 120,
-		Hash:              fastHashParams(),
+		Hash: HashParams{Memory: 8 * 1024, Iterations: 1, Parallelism: 1},
 		SessionMaxAge:     30 * 24 * time.Hour,
 		Now:               clock.Now,
 	})

@@ -92,6 +92,24 @@ export async function logout(): Promise<void> {
     await request<void>("/api/auth/logout", { method: "POST" });
 }
 
+/** Change the current user's password. Rotates current session and invalidates others. */
+export async function changePassword(current_password: string, new_password: string): Promise<void> {
+    await request<void>("/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password, new_password }),
+    });
+}
+
+/** Delete the current user's account after current-password confirmation. */
+export async function deleteAccount(password: string): Promise<void> {
+    await request<void>("/api/auth/account/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+    });
+}
+
 /** Create the first Admin. The server sets the HttpOnly session cookie. */
 export async function setupAdmin(
     token: string,
