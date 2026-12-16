@@ -24,8 +24,8 @@ func TestOpenAppliesSchemaAndIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SchemaVersion: %v", err)
 	}
-	if version != 1 {
-		t.Fatalf("expected schema version 1, got %d", version)
+	if version != 2 {
+		t.Fatalf("expected schema version 2, got %d", version)
 	}
 
 	// Re-opening the same file must not re-run migrations or fail.
@@ -44,8 +44,8 @@ func TestOpenAppliesSchemaAndIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SchemaVersion after reopen: %v", err)
 	}
-	if version != 1 {
-		t.Fatalf("expected schema version 1 after reopen, got %d", version)
+	if version != 2 {
+		t.Fatalf("expected schema version 2 after reopen, got %d", version)
 	}
 }
 

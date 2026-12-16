@@ -31,7 +31,7 @@ export function loadDetails(
 export async function resumeSession(
     setServerError: React.Dispatch<React.SetStateAction<string>> | undefined,
     setErrorVisible: React.Dispatch<React.SetStateAction<boolean>> | undefined,
-    user: Signal<{ username: string, loggedIn: boolean, role: string}>,
+    user: Signal<{ id: string, username: string, loggedIn: boolean, role: string}>,
     showLogin: Signal<boolean> | undefined,
     requestedUpdate?: Signal<boolean>
 ): Promise<void> {
@@ -43,6 +43,7 @@ export async function resumeSession(
                 showLogin.value = false;
             }
             user.value = {
+                id: session.user.id,
                 username: session.user.username,
                 loggedIn: true,
                 role: session.user.role,

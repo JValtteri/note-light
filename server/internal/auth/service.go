@@ -232,10 +232,17 @@ func (s *Service) Login(ctx context.Context, username, password, currentToken st
 		return CreatedSession{}, err
 	}
 
+	now := s.now()
+	if err := s.store.SetLastLogin(ctx, user.ID, now.UnixMilli()); err != nil {
+		return CreatedSession{}, err
+	}
+
 	created, err := s.CreateSession(ctx, user.ID)
 	if err != nil {
 		return CreatedSession{}, err
 	}
+	v := now.UnixMilli()
+	user.LastLoginAt = &v
 	created.Session.User = toPublicUser(user)
 	return created, nil
 }

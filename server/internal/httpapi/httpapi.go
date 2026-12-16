@@ -91,6 +91,9 @@ func (h *Handler) routes() http.Handler {
 	api.HandleFunc("POST /api/admin/invites", h.handleMintInvite)
 	api.HandleFunc("GET /api/admin/invites", h.handleListInvites)
 	api.HandleFunc("DELETE /api/admin/invites/{id}", h.handleRevokeInvite)
+	api.HandleFunc("GET /api/admin/users", h.handleListUsers)
+	api.HandleFunc("PUT /api/admin/users/{id}/role", h.handleChangeUserRole)
+	api.HandleFunc("DELETE /api/admin/users/{id}", h.handleDeleteUser)
 
 	api.HandleFunc("GET /api/notes", h.handleListNotes)
 	api.HandleFunc("POST /api/notes", h.handleCreateNote)

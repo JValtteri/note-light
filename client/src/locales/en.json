@@ -113,6 +113,23 @@
         "created-by": "Created by",
         "revoke": "Revoke",
         "error-forbidden": "Admin access is required.",
-        "error-generic": "Could not load invites. Try again."
+        "error-generic": "Could not load invites. Try again.",
+        "users": "Users",
+        "username": "Username",
+        "role": "Role",
+        "last-login": "Last login",
+        "note-count": "Notes",
+        "share-count": "Shares",
+        "pending-invites": "Pending invites",
+        "no-users": "No users.",
+        "never": "Never",
+        "you": "you",
+        "make-admin": "Make admin",
+        "make-user": "Make user",
+        "confirm-delete-title": "Delete user",
+        "confirm-delete-user": "Delete user {username}? This removes their notes, shares, sessions and invites.",
+        "confirm-role-title": "Change role",
+        "confirm-role": "Change {username} to {role}?",
+        "cannot-delete-self": "You cannot delete your own account here."
     }
 }

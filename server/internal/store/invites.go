@@ -108,7 +108,7 @@ SELECT id, expires_at, used_at FROM invites WHERE token_hash = ?`, tokenHash).
 		}
 
 		if _, err := conn.ExecContext(ctx, insertUserSQL,
-			user.ID, user.Username, user.UsernameFolded, user.PasswordHash, user.Role, user.CreatedAt); err != nil {
+			user.ID, user.Username, user.UsernameFolded, user.PasswordHash, user.Role, user.CreatedAt, user.LastLoginAt); err != nil {
 			return classifyUserInsert(err)
 		}
 

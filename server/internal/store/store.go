@@ -35,6 +35,7 @@ type User struct {
 	PasswordHash   string
 	Role           string
 	CreatedAt      int64
+	LastLoginAt    *int64
 }
 
 // Session is a session row as stored in SQLite.
@@ -169,6 +170,9 @@ CREATE TABLE password_resets (
   used_at    INTEGER
 );
 `,
+	// v2: last login time for the admin user directory. Nullable because
+	// existing users have never logged in since this field was added.
+	`ALTER TABLE users ADD COLUMN last_login_at INTEGER;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -227,8 +231,8 @@ func (s *Store) withImmediate(ctx context.Context, fn func(*sql.Conn) error) err
 }
 
 const insertUserSQL = `
-INSERT INTO users (id, username, username_folded, password_hash, role, created_at)
-VALUES (?, ?, ?, ?, ?, ?)`
+INSERT INTO users (id, username, username_folded, password_hash, role, created_at, last_login_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)`
 
 func classifyUserInsert(err error) error {
 	if err == nil {
@@ -243,7 +247,7 @@ func classifyUserInsert(err error) error {
 // CreateUser inserts a user. A duplicate folded username returns ErrUsernameTaken.
 func (s *Store) CreateUser(ctx context.Context, u User) error {
 	_, err := s.db.ExecContext(ctx, insertUserSQL,
-		u.ID, u.Username, u.UsernameFolded, u.PasswordHash, u.Role, u.CreatedAt)
+		u.ID, u.Username, u.UsernameFolded, u.PasswordHash, u.Role, u.CreatedAt, u.LastLoginAt)
 	return classifyUserInsert(err)
 }
 
@@ -260,7 +264,7 @@ func (s *Store) CreateAdminIfNone(ctx context.Context, u User) error {
 			return ErrAdminExists
 		}
 		_, err := conn.ExecContext(ctx, insertUserSQL,
-			u.ID, u.Username, u.UsernameFolded, u.PasswordHash, u.Role, u.CreatedAt)
+			u.ID, u.Username, u.UsernameFolded, u.PasswordHash, u.Role, u.CreatedAt, u.LastLoginAt)
 		return classifyUserInsert(err)
 	})
 }
@@ -273,13 +277,18 @@ func (s *Store) CountAdmins(ctx context.Context) (int, error) {
 	return count, err
 }
 
-const userColumns = "id, username, username_folded, password_hash, role, created_at"
+const userColumns = "id, username, username_folded, password_hash, role, created_at, last_login_at"
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Username, &u.UsernameFolded, &u.PasswordHash, &u.Role, &u.CreatedAt)
+	var lastLogin sql.NullInt64
+	err := row.Scan(&u.ID, &u.Username, &u.UsernameFolded, &u.PasswordHash, &u.Role, &u.CreatedAt, &lastLogin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
+	}
+	if err == nil && lastLogin.Valid {
+		v := lastLogin.Int64
+		u.LastLoginAt = &v
 	}
 	return u, err
 }
@@ -296,6 +305,23 @@ func (s *Store) GetUserByFoldedUsername(ctx context.Context, folded string) (Use
 		"SELECT "+userColumns+" FROM users WHERE username_folded = ?", folded))
 }
 
+// SetLastLogin records the most recent successful login time for a user.
+func (s *Store) SetLastLogin(ctx context.Context, userID string, at int64) error {
+	res, err := s.db.ExecContext(ctx,
+		"UPDATE users SET last_login_at = ? WHERE id = ?", at, userID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // CreateSession inserts a hashed session token.
 func (s *Store) CreateSession(ctx context.Context, session Session) error {
 	_, err := s.db.ExecContext(ctx, `
@@ -309,19 +335,24 @@ VALUES (?, ?, ?, ?)`,
 func (s *Store) GetSessionUser(ctx context.Context, tokenHash []byte) (SessionUser, error) {
 	row := s.db.QueryRowContext(ctx, `
 SELECT s.token_hash, s.user_id, s.created_at, s.expires_at,
-       u.id, u.username, u.username_folded, u.password_hash, u.role, u.created_at
+       u.id, u.username, u.username_folded, u.password_hash, u.role, u.created_at, u.last_login_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = ?`, tokenHash)
 
 	var su SessionUser
+	var lastLogin sql.NullInt64
 	err := row.Scan(
 		&su.Session.TokenHash, &su.Session.UserID, &su.Session.CreatedAt, &su.Session.ExpiresAt,
 		&su.User.ID, &su.User.Username, &su.User.UsernameFolded, &su.User.PasswordHash,
-		&su.User.Role, &su.User.CreatedAt,
+		&su.User.Role, &su.User.CreatedAt, &lastLogin,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SessionUser{}, ErrNotFound
+	}
+	if err == nil && lastLogin.Valid {
+		v := lastLogin.Int64
+		su.User.LastLoginAt = &v
 	}
 	return su, err
 }
@@ -348,6 +379,89 @@ func (s *Store) DeleteUserSessions(ctx context.Context, userID string) (int64, e
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// AdminUser is a row for the admin user directory. It never carries note text.
+type AdminUser struct {
+	ID                 string
+	Username           string
+	Role               string
+	CreatedAt          int64
+	LastLoginAt        *int64
+	NoteCount          int
+	SharedCount        int
+	PendingInviteCount int
+}
+
+// ListUsers returns every user with admin-directory counts. PendingInviteCount
+// counts only invites that are unused and not expired at now.
+func (s *Store) ListUsers(ctx context.Context, now int64) ([]AdminUser, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT
+	u.id,
+	u.username,
+	u.role,
+	u.created_at,
+	u.last_login_at,
+	(SELECT COUNT(*) FROM notes n WHERE n.user_id = u.id) AS note_count,
+	(SELECT COUNT(*) FROM shares s JOIN notes n ON n.id = s.note_id WHERE n.user_id = u.id) AS shared_count,
+	(SELECT COUNT(*) FROM invites i
+		WHERE i.created_by = u.id AND i.used_at IS NULL AND i.expires_at > ?) AS pending_invite_count
+FROM users u
+ORDER BY u.created_at ASC, u.id`, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	users := []AdminUser{}
+	for rows.Next() {
+		var u AdminUser
+		var lastLogin sql.NullInt64
+		if err := rows.Scan(&u.ID, &u.Username, &u.Role, &u.CreatedAt, &lastLogin, &u.NoteCount, &u.SharedCount, &u.PendingInviteCount); err != nil {
+			return nil, err
+		}
+		if lastLogin.Valid {
+			v := lastLogin.Int64
+			u.LastLoginAt = &v
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+// DeleteUser deletes a user row. Cascades remove notes, shares (via notes),
+// sessions, password resets and invites created by that user. Missing row
+// returns ErrNotFound.
+func (s *Store) DeleteUser(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, "DELETE FROM users WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SetUserRole updates a user's role. Missing row returns ErrNotFound.
+func (s *Store) SetUserRole(ctx context.Context, id, role string) error {
+	res, err := s.db.ExecContext(ctx, "UPDATE users SET role = ? WHERE id = ?", role, id)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // CountSessions returns the number of sessions. It exists for tests and for

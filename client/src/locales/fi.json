@@ -113,6 +113,23 @@
         "created-by": "Luoja",
         "revoke": "Peru",
         "error-forbidden": "Ylläpitäjän oikeudet vaaditaan.",
-        "error-generic": "Kutsujen lataus epäonnistui. Yritä uudelleen."
+        "error-generic": "Kutsujen lataus epäonnistui. Yritä uudelleen.",
+        "users": "Käyttäjät",
+        "username": "Käyttäjänimi",
+        "role": "Rooli",
+        "last-login": "Viimeisin kirjautuminen",
+        "note-count": "Muistiinpanot",
+        "share-count": "Jaot",
+        "pending-invites": "Avoimet kutsut",
+        "no-users": "Ei käyttäjiä.",
+        "never": "Ei koskaan",
+        "you": "sinä",
+        "make-admin": "Tee ylläpitäjäksi",
+        "make-user": "Tee käyttäjäksi",
+        "confirm-delete-title": "Poista käyttäjä",
+        "confirm-delete-user": "Poistetaanko käyttäjä {username}? Tämä poistaa hänen muistiinpanonsa, jakonsa, istuntonsa ja kutsunsa.",
+        "confirm-role-title": "Vaihda rooli",
+        "confirm-role": "Vaihdetaanko käyttäjän {username} rooliksi {role}?",
+        "cannot-delete-self": "Et voi poistaa omaa tiliäsi tästä."
     }
 }

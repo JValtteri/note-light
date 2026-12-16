@@ -12,14 +12,13 @@ import Popup from '../Popup/Popup';
 import ConfirmDeleteDialog from '../ConfirmDeleteDialog/ConfirmDeleteDialog';
 
 import Spinner from '../Spinner/Spinner';
-const UserListView = lazy( () => import('../UserListView/UserListView'));
 const AdminPanel = lazy( () => import('../AdminPanel/AdminPanel'));
 import '../AdminPanel/AdminPanel.css';
 
 
 
 interface Props {
-    user: Signal<{username: string, loggedIn: boolean, role: string}>;
+    user: Signal<{username: string, id: string, loggedIn: boolean, role: string}>;
     show: Signal<{noteID: string, view: string}>;
 }
 
@@ -28,7 +27,6 @@ function UserForm({user, show}: Props) {
     const {t} = useTranslation();
 
     const [mode, setMode] = useState(0);
-    const [adminMode, setAdminMode] = useState(1);
     const [password, setPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [newPassword2, setNewPassword2] = useState("");
@@ -39,15 +37,6 @@ function UserForm({user, show}: Props) {
     const newPasswordField = document.getElementById("new-password");
     const newPasswordField2 = document.getElementById("new-password2");
     const currentPasswordField = document.getElementById("current-password");
-
-
-    useEffect(()=> {
-        if (mode == 2 && adminMode == 1) {
-            handleEnableInspector();
-        } else {
-            handleTurnOffInspector();
-        }
-    }, [mode, adminMode])
 
     const removeHighlights = () => {
         currentPasswordField?.classList.remove("wrong");
@@ -60,7 +49,6 @@ function UserForm({user, show}: Props) {
         setNewPassword("");
         setNewPassword2("");
         removeHighlights();
-        setAdminMode(1);
         show.value = {noteID: "none", view: ""}
     }
 
@@ -126,19 +114,6 @@ function UserForm({user, show}: Props) {
         setShowPopup(true);
     }
 
-    const handleEnableInspector = () => {
-        show.value = {noteID: "none", view: "inspect"};
-        setAdminMode(1);
-    };
-
-    function handleTurnOffInspector() {
-        show.value = { noteID: "none", view: "account" };
-    }
-
-    const handleUserList = () => {
-        show.value = {noteID: "none", view: "account"};
-        setAdminMode(2);
-    };
 
     const isVisible = (show: Signal) => {
         let visible = ["account", "inspect"].includes(show.value.view);
@@ -225,27 +200,7 @@ function UserForm({user, show}: Props) {
             <Suspense fallback={<Spinner />}>
                 {user.value.role === "admin" &&
                 <Frame className='collapsed-frame' hidden={mode != 2}>
-                    <div hidden={mode != 2} className='tabs'>
-                        <button
-                            id={"search-reservations"}
-                            onClick={ handleEnableInspector }
-                            className={adminMode==1 ? 'selected' : ''}
-                            >{t("admin.invites")}</button>
-                        <button
-                            id={"users-reservations"}
-                            hidden={ user.value.role != "admin" }
-                            onClick={ handleUserList }
-                            className={adminMode==2 ? 'selected' : ''}
-                            >{t("tools.all users")}</button>
-                    </div>
-
-                    <div hidden={adminMode != 1}>
-                        <AdminPanel active={mode === 2 && adminMode === 1} />
-                    </div>
-
-                    <div hidden={adminMode != 2}>
-                        <UserListView active={adminMode === 2} setShowPopup={setShowPopup} setPopupMessage={setPopupMessage} />
-                    </div>
+                    <AdminPanel active={mode === 2} currentUserId={user.value.id} />
                 </Frame>
                 }
             </Suspense>

@@ -21,7 +21,7 @@ const Popup = lazy(() => import('./components/Popup/Popup'));
 
 const showLogin = signal( false );
 const show = signal({noteID: "none", view: ""});
-const user = signal({username: "", loggedIn: false, role: ""});
+const user = signal({id: "", username: "", loggedIn: false, role: ""});
 const requestedUpdate = signal(true);
 
 const loadingEvents = signal(false);

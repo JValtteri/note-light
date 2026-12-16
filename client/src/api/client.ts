@@ -119,6 +119,28 @@ export interface CreatedInvite {
     expires_at: number;
 }
 
+export interface AdminUser {
+    id: string;
+    username: string;
+    role: string;
+    created_at: number;
+    last_login_at: number | null;
+    note_count: number;
+    shared_count: number;
+    pending_invite_count: number;
+}
+
+export interface AdminUser {
+    id: string;
+    username: string;
+    role: string;
+    created_at: number;
+    last_login_at: number | null;
+    note_count: number;
+    shared_count: number;
+    pending_invite_count: number;
+}
+
 export interface NoteDTO {
     id: string;
     text: string;
@@ -147,6 +169,25 @@ export async function listInvites(): Promise<Invite[]> {
 export async function revokeInvite(id: string): Promise<void> {
     await request<void>(`/api/admin/invites/${encodeURIComponent(id)}`, {
         method: "DELETE",
+    });
+}
+
+/** List users for the admin directory. Admin only. */
+export async function listUsers(): Promise<AdminUser[]> {
+    return await request<AdminUser[]>("/api/admin/users", { method: "GET" });
+}
+
+/** Delete a user. Admin only; cannot delete self. */
+export async function deleteAdminUser(id: string): Promise<void> {
+    await request<void>(`/api/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** Change a user's role. Admin only. */
+export async function changeAdminUserRole(id: string, role: "admin" | "user"): Promise<AdminUser> {
+    return await request<AdminUser>(`/api/admin/users/${encodeURIComponent(id)}/role`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
     });
 }
 
