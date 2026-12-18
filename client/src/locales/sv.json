@@ -120,7 +120,25 @@
         "confirm-delete-user": "Ta bort användaren {username}? Detta tar bort deras anteckningar, delningar, sessioner och inbjudningar.",
         "confirm-role-title": "Ändra roll",
         "confirm-role": "Ändra {username} till {role}?",
-        "cannot-delete-self": "Du kan inte ta bort ditt eget konto här."
+        "cannot-delete-self": "Du kan inte ta bort ditt eget konto här.",
+        "reset-password": "Återställ lösenord",
+        "reset-created": "Länk för lösenordsåterställning (visas en gång):",
+        "reset-once": "Kopiera länken nu. Den visas inte igen och upphör om en timme."
+    },
+    "reset": {
+        "title": "Ange ett nytt lösenord",
+        "description": "Välj ett nytt lösenord för kontot bakom den här länken. Länken fungerar en gång.",
+        "password": "Nytt lösenord",
+        "confirm-password": "Bekräfta nytt lösenord",
+        "submit": "Ange nytt lösenord",
+        "success": "Lösenordet har uppdaterats. Du kan logga in med det nya lösenordet.",
+        "go-to-login": "Gå till inloggning",
+        "error-mismatch": "Lösenorden matchar inte.",
+        "error-password": "Lösenordet ska vara 4–120 tecken.",
+        "error-invalid": "Den här länken för lösenordsåterställning är ogiltig.",
+        "error-expired": "Den här länken för lösenordsåterställning har gått ut.",
+        "error-used": "Den här länken för lösenordsåterställning har redan använts.",
+        "error-generic": "Det gick inte att ändra lösenordet. Försök igen."
     },
     "note": {
         "text": " ",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { ApiError, changeAdminUserRole, deleteAdminUser, listUsers, type AdminUser } from '../../api/client';
+import { ApiError, changeAdminUserRole, deleteAdminUser, listUsers, mintAdminReset, type AdminUser } from '../../api/client';
 import { useTranslation } from '../../context/TranslationContext';
 
 interface Props {
@@ -15,6 +15,8 @@ function UsersTab({ active, currentUserId }: Props) {
     const [error, setError] = useState("");
     const [confirmDelete, setConfirmDelete] = useState<AdminUser | null>(null);
     const [confirmRole, setConfirmRole] = useState<{ user: AdminUser; role: "admin" | "user" } | null>(null);
+    const [resetLink, setResetLink] = useState("");
+    const [resetCopied, setResetCopied] = useState(false);
 
     const refresh = async () => {
         setLoading(true);
@@ -59,6 +61,29 @@ function UsersTab({ active, currentUserId }: Props) {
         }
     };
 
+    const handleReset = async (user: AdminUser) => {
+        setError("");
+        try {
+            const created = await mintAdminReset(user.id);
+            setResetLink(`${window.location.origin}/reset/${created.token}`);
+            setResetCopied(false);
+        } catch (resetError) {
+            setError(errorMessage(resetError, t));
+        }
+    };
+
+    const handleCopyReset = async () => {
+        if (!resetLink) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(resetLink);
+            setResetCopied(true);
+        } catch {
+            setResetCopied(false);
+        }
+    };
+
     return (
         <div className="users-tab">
             <div className="invite-actions">
@@ -66,6 +91,17 @@ function UsersTab({ active, currentUserId }: Props) {
             </div>
 
             {error && <div className="invite-error" role="alert">{error}</div>}
+
+            {resetLink && (
+                <div className="invite-result">
+                    <div>{t("admin.reset-created")}</div>
+                    <div className="invite-link-row">
+                        <code className="invite-link">{resetLink}</code>
+                        <button onClick={() => void handleCopyReset()}>{resetCopied ? t("admin.copied") : t("admin.copy")}</button>
+                    </div>
+                    <div className="invite-empty">{t("admin.reset-once")}</div>
+                </div>
+            )}
 
             {users.length === 0 ? (
                 <div className="invite-empty">{t("admin.no-users")}</div>
@@ -99,6 +135,9 @@ function UsersTab({ active, currentUserId }: Props) {
                                     <td className="user-actions">
                                         <button onClick={() => setConfirmRole({ user, role: nextRole as "admin" | "user" })}>
                                             {nextRole === "admin" ? t("admin.make-admin") : t("admin.make-user")}
+                                        </button>
+                                        <button onClick={() => void handleReset(user)}>
+                                            {t("admin.reset-password")}
                                         </button>
                                         <button className="red-button" disabled={isSelf} title={isSelf ? t("admin.cannot-delete-self") : undefined} onClick={() => setConfirmDelete(user)}>
                                             {t("common.delete")}

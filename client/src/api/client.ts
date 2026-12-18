@@ -209,6 +209,27 @@ export async function changeAdminUserRole(id: string, role: "admin" | "user"): P
     });
 }
 
+export interface CreatedPasswordReset {
+    token: string;
+    expires_at: number;
+}
+
+/** Mint a one-hour single-use password reset link for a user. Admin only; the raw token is shown once. */
+export async function mintAdminReset(userId: string): Promise<CreatedPasswordReset> {
+    return await request<CreatedPasswordReset>(`/api/admin/users/${encodeURIComponent(userId)}/reset`, {
+        method: "POST",
+    });
+}
+
+/** Redeem a password reset token by setting a new password. Does not sign the user in. */
+export async function redeemPasswordReset(token: string, newPassword: string): Promise<void> {
+    await request<void>(`/api/auth/reset/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ new_password: newPassword }),
+    });
+}
+
 /** Redeem an invite and create a User account. Signs the new User in. */
 export async function registerWithInvite(
     token: string,

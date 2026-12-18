@@ -7,6 +7,7 @@ import App from './App.tsx';
 import { TranslationProvider } from './context/TranslationContext.tsx';
 import Setup from './views/Setup/Setup.tsx';
 import Invite from './views/Invite/Invite.tsx';
+import Reset from './views/Reset/Reset.tsx';
 
 
 function rootView() {
@@ -18,6 +19,10 @@ function rootView() {
   const inviteMatch = window.location.pathname.match(/^\/invite\/([^/]+)\/?$/);
   if (inviteMatch) {
     return <Invite token={inviteMatch[1]} />;
+  }
+  const resetMatch = window.location.pathname.match(/^\/reset\/([^/]+)\/?$/);
+  if (resetMatch) {
+    return <Reset token={resetMatch[1]} />;
   }
   return <App />;
 }

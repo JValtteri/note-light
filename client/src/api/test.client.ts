@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 
-import { ApiError, getSession, listInvites, login, logout, mintInvite, registerWithInvite, revokeInvite, setupAdmin } from './client';
+import { ApiError, getSession, listInvites, login, logout, mintAdminReset, mintInvite, redeemPasswordReset, registerWithInvite, revokeInvite, setupAdmin } from './client';
 
 const originalFetch = globalThis.fetch;
 
@@ -209,5 +209,73 @@ describe("registerWithInvite", () => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username: "New", password: "secret" }),
         }));
+    });
+});
+
+describe("mintAdminReset", () => {
+    test("posts to the admin reset endpoint and returns the one-time token", async () => {
+        const body = { token: "abc", expires_at: 456 };
+        const mock = mockFetch(new Response(JSON.stringify(body), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        await expect(mintAdminReset("u1")).resolves.toEqual(body);
+        expect(mock).toHaveBeenCalledWith("/api/admin/users/u1/reset", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
+        }));
+    });
+
+    test("throws an ApiError carrying the server error code", async () => {
+        mockFetch(new Response(JSON.stringify({ error: "not_found", message: "User not found." }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        let thrown: unknown;
+        try {
+            await mintAdminReset("nope");
+        } catch (error) {
+            thrown = error;
+        }
+
+        expect(thrown).toBeInstanceOf(ApiError);
+        const apiError = thrown as ApiError;
+        expect(apiError.status).toBe(404);
+        expect(apiError.code).toBe("not_found");
+    });
+});
+
+describe("redeemPasswordReset", () => {
+    test("posts the new password to the reset route and resolves on 204", async () => {
+        const mock = mockFetch(new Response(null, { status: 204 }));
+
+        await expect(redeemPasswordReset("tok", "newsecret")).resolves.toBeUndefined();
+        expect(mock).toHaveBeenCalledWith("/api/auth/reset/tok", expect.objectContaining({
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ new_password: "newsecret" }),
+        }));
+    });
+
+    test("throws an ApiError with the 410 reset code", async () => {
+        mockFetch(new Response(JSON.stringify({ error: "reset_expired", message: "This password reset link has expired." }), {
+            status: 410,
+            headers: { "Content-Type": "application/json" },
+        }));
+
+        let thrown: unknown;
+        try {
+            await redeemPasswordReset("tok", "newsecret");
+        } catch (error) {
+            thrown = error;
+        }
+
+        expect(thrown).toBeInstanceOf(ApiError);
+        const apiError = thrown as ApiError;
+        expect(apiError.status).toBe(410);
+        expect(apiError.code).toBe("reset_expired");
     });
 });

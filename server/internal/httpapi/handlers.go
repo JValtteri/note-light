@@ -222,6 +222,12 @@ func writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusGone, "invite_expired", "This invite has expired.")
 	case errors.Is(err, auth.ErrInviteInvalid):
 		writeError(w, http.StatusGone, "invite_invalid", "The invite link is invalid or has been revoked.")
+	case errors.Is(err, auth.ErrResetUsed):
+		writeError(w, http.StatusGone, "reset_used", "This password reset link has already been used.")
+	case errors.Is(err, auth.ErrResetExpired):
+		writeError(w, http.StatusGone, "reset_expired", "This password reset link has expired.")
+	case errors.Is(err, auth.ErrResetInvalid):
+		writeError(w, http.StatusGone, "reset_invalid", "This password reset link is invalid.")
 	default:
 		writeError(w, http.StatusInternalServerError, "internal_error", "Could not complete the request.")
 	}

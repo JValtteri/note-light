@@ -29,6 +29,18 @@ type AdminUser struct {
 	PendingInviteCount int
 }
 
+// GetUserByID returns the public user for an ID.
+func (s *Service) GetUserByID(ctx context.Context, id string) (User, error) {
+	user, err := s.store.GetUserByID(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, err
+	}
+	return toPublicUser(user), nil
+}
+
 // ListUsers returns every user with admin-directory counts.
 func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 	rows, err := s.store.ListUsers(ctx, s.now().UnixMilli())

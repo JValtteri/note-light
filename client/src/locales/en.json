@@ -134,6 +134,24 @@
         "confirm-delete-user": "Delete user {username}? This removes their notes, shares, sessions and invites.",
         "confirm-role-title": "Change role",
         "confirm-role": "Change {username} to {role}?",
-        "cannot-delete-self": "You cannot delete your own account here."
+        "cannot-delete-self": "You cannot delete your own account here.",
+        "reset-password": "Reset password",
+        "reset-created": "Password reset link (shown once):",
+        "reset-once": "Copy this link now. It will not be shown again and it expires in one hour."
+    },
+    "reset": {
+        "title": "Set a new password",
+        "description": "Choose a new password for the account behind this link. The link works once.",
+        "password": "New password",
+        "confirm-password": "Confirm new password",
+        "submit": "Set new password",
+        "success": "Password updated. You can sign in with your new password.",
+        "go-to-login": "Go to sign in",
+        "error-mismatch": "Passwords do not match.",
+        "error-password": "Password must be 4–120 characters.",
+        "error-invalid": "This password reset link is invalid.",
+        "error-expired": "This password reset link has expired.",
+        "error-used": "This password reset link has already been used.",
+        "error-generic": "Could not change the password. Try again."
     }
 }

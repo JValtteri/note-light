@@ -134,6 +134,24 @@
         "confirm-delete-user": "Poistetaanko käyttäjä {username}? Tämä poistaa hänen muistiinpanonsa, jakonsa, istuntonsa ja kutsunsa.",
         "confirm-role-title": "Vaihda rooli",
         "confirm-role": "Vaihdetaanko käyttäjän {username} rooliksi {role}?",
-        "cannot-delete-self": "Et voi poistaa omaa tiliäsi tästä."
+        "cannot-delete-self": "Et voi poistaa omaa tiliäsi tästä.",
+        "reset-password": "Palauta salasana",
+        "reset-created": "Salasanan palautuslinkki (näytetään kerran):",
+        "reset-once": "Kopioi linkki nyt. Sitä ei näytetä uudelleen, ja se vanhenee tunnissa."
+    },
+    "reset": {
+        "title": "Aseta uusi salasana",
+        "description": "Valitse tilin uusi salasana tämän linkin takaa. Linkki toimii vain kerran.",
+        "password": "Uusi salasana",
+        "confirm-password": "Vahvista uusi salasana",
+        "submit": "Aseta uusi salasana",
+        "success": "Salasana päivitettiin. Voit kirjautua uudella salasanallasi.",
+        "go-to-login": "Siirry kirjautumiseen",
+        "error-mismatch": "Salasanat eivät täsmää.",
+        "error-password": "Salasanan pituus 4–120 merkkiä.",
+        "error-invalid": "Tämä salasanan palautuslinkki on virheellinen.",
+        "error-expired": "Tämä salasanan palautuslinkki on vanhentunut.",
+        "error-used": "Tämä salasanan palautuslinkki on jo käytetty.",
+        "error-generic": "Salasanan vaihto epäonnistui. Yritä uudelleen."
     }
 }
