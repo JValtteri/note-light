@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/JValtteri/note-light/server/internal/auth"
 	"github.com/JValtteri/note-light/server/internal/store"
 )
 
@@ -107,12 +108,13 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Note, error) {
 // Create inserts a note. The server ignores client IDs and assigns
 // C<created_at_ms>-<userID>, bumping the embedded millisecond by one on a
 // collision for that user. created_at stays the note's original creation time.
-// The share argument is accepted as a seam for sharing and currently ignored.
+// When share is true the note gets a fresh 256-bit share token; the token is
+// returned on the note so the owner can share the link.
 func (s *Service) Create(
 	ctx context.Context,
 	userID, text string,
 	createdAt int64,
-	_ *bool,
+	share *bool,
 ) (Note, error) {
 	if err := s.validate(text, createdAt); err != nil {
 		return Note{}, err
@@ -136,7 +138,19 @@ func (s *Service) Create(
 		if err != nil {
 			return Note{}, err
 		}
-		return toNote(row), nil
+		note := toNote(row)
+		if share != nil && *share {
+			token, err := auth.GenerateToken()
+			if err != nil {
+				return Note{}, err
+			}
+			if err := s.store.SetShareToken(ctx, row.ID, token, now); err != nil {
+				return Note{}, err
+			}
+			note.Shared = true
+			note.ShareToken = &token
+		}
+		return note, nil
 	}
 	return Note{}, errors.New("could not assign a unique note id")
 }
@@ -144,12 +158,13 @@ func (s *Service) Create(
 // Update applies a compare-and-swap on revision and owner. A stale revision
 // returns a RevisionConflictError carrying the current server note. A missing
 // note returns ErrNotFound and is never re-created. The share argument is
-// accepted as a seam for sharing and currently ignored.
+// tri-state: nil leaves the sharing state untouched, true shares the note
+// (minting a token only when it does not have one yet), false revokes it.
 func (s *Service) Update(
 	ctx context.Context,
 	userID, id, text string,
 	baseRevision int64,
-	_ *bool,
+	share *bool,
 ) (Note, error) {
 	if err := s.validate(text, s.now().UnixMilli()); err != nil {
 		return Note{}, err
@@ -166,12 +181,67 @@ func (s *Service) Update(
 	if err != nil {
 		return Note{}, err
 	}
-	return toNote(row), nil
+
+	note := toNote(row)
+	if share != nil {
+		if *share {
+			if note.ShareToken == nil {
+				token, err := auth.GenerateToken()
+				if err != nil {
+					return Note{}, err
+				}
+				if err := s.store.SetShareToken(ctx, id, token, s.now().UnixMilli()); err != nil {
+					return Note{}, err
+				}
+				// Read the token back so concurrent sharers converge on the
+				// stored one instead of a locally minted duplicate.
+				effective, ok, err := s.store.ShareTokenForNote(ctx, id)
+				if err != nil {
+					return Note{}, err
+				}
+				if ok {
+					note.ShareToken = &effective
+				}
+			}
+		} else {
+			if err := s.store.DeleteShare(ctx, id); err != nil {
+				return Note{}, err
+			}
+			note.Shared = false
+			note.ShareToken = nil
+		}
+	}
+	note.Shared = note.ShareToken != nil
+	return note, nil
 }
 
-// Delete removes one note owned by userID. It is idempotent.
+// Delete removes one note owned by userID. It is idempotent. Deleting a
+// shared note kills its public link via the shares foreign-key cascade.
 func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	return s.store.DeleteNote(ctx, userID, id)
+}
+
+// PublicNote is the public, owner-free shape of a shared note.
+type PublicNote struct {
+	Text       string
+	ModifiedAt int64
+}
+
+// PublicNote resolves a share token to the shared note's public shape. It
+// never consults the session: the token alone is the credential. Unknown,
+// revoked or deleted tokens return ErrNotFound.
+func (s *Service) PublicNote(ctx context.Context, token string) (PublicNote, error) {
+	if token == "" {
+		return PublicNote{}, ErrNotFound
+	}
+	text, modifiedAt, err := s.store.PublicNoteByToken(ctx, token)
+	if errors.Is(err, store.ErrNotFound) {
+		return PublicNote{}, ErrNotFound
+	}
+	if err != nil {
+		return PublicNote{}, err
+	}
+	return PublicNote{Text: text, ModifiedAt: modifiedAt}, nil
 }
 
 func (s *Service) validate(text string, createdAt int64) error {
@@ -191,8 +261,7 @@ func toNote(row store.Note) Note {
 		CreatedAt:  row.CreatedAt,
 		ModifiedAt: row.ModifiedAt,
 		Revision:   row.Revision,
-		// Sharing is ticket 13; the seam is fixed now.
-		Shared:     false,
-		ShareToken: nil,
+		Shared:     row.ShareToken != nil,
+		ShareToken: row.ShareToken,
 	}
 }

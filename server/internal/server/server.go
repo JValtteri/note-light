@@ -95,6 +95,7 @@ func Server() {
 		RequestSizeLimit: c.CONFIG.REQUEST_SIZE_LIMIT,
 		Limiter:          newIPLimiter(c.CONFIG.RATE_LIMIT_PER_MINUTE, c.CONFIG),
 		AuthLimiter:      newIPLimiter(c.CONFIG.RATE_LIMIT_PER_MINUTE/2, c.CONFIG),
+		PublicLimiter:    newIPLimiter(c.CONFIG.RATE_LIMIT_PER_MINUTE, c.CONFIG),
 		TrustProxy:       c.CONFIG.TRUST_PROXY,
 	})
 	if err != nil {

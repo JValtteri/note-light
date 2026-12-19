@@ -20,14 +20,15 @@ type noteResponse struct {
 type createNoteRequest struct {
 	Text      string `json:"text"`
 	CreatedAt int64  `json:"created_at"`
-	// Share is accepted now and ignored until ticket 13 implements sharing.
+	// Share mints a share token when true; omitted leaves the note unshared.
 	Share *bool `json:"share"`
 }
 
 type updateNoteRequest struct {
 	Text         string `json:"text"`
 	BaseRevision int64  `json:"base_revision"`
-	// Share is accepted now and ignored until ticket 13 implements sharing.
+	// Share is tri-state: omitted leaves sharing untouched, true shares,
+	// false revokes.
 	Share *bool `json:"share"`
 }
 

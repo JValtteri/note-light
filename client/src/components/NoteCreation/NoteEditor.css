@@ -40,6 +40,14 @@
     margin-top: 1.5em;
 }
 
+.share-tickbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 0.75em;
+    color: var(--small-font-color);
+}
+
 .timeslots {
     display: grid;
     grid-template-columns: auto ;

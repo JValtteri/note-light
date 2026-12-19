@@ -42,8 +42,8 @@ func TestNotesCreateListGetAndIgnoreClientID(t *testing.T) {
 	if created.Text != "hello" || created.CreatedAt != createdAt || created.Revision != 1 {
 		t.Fatalf("unexpected note: %+v", created)
 	}
-	if created.Shared || created.ShareToken != nil {
-		t.Fatalf("sharing must stay off in ticket 08: %+v", created)
+	if !created.Shared || created.ShareToken == nil {
+		t.Fatalf("share:true must share the note: %+v", created)
 	}
 
 	list := env.request(http.MethodGet, "/api/notes", "", map[string]string{

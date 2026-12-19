@@ -158,6 +158,14 @@
         "unlink": "Behåll endast på denna enhet",
         "confirm-delete-online": "Detta tar bort anteckningen från servern och från denna enhet.",
         "unlink-confirm": "Detta tar bort serverkopian och behåller anteckningen endast på denna enhet. Anteckningen synkroniseras inte längre.",
-        "orphaned": "Serverkopian av denna anteckning togs bort. En lokal kopia sparades på denna enhet."
+        "orphaned": "Serverkopian av denna anteckning togs bort. En lokal kopia sparades på denna enhet.",
+        "share-with-link": "Dela med en länk"
+    },
+    "share": {
+        "not-found": "Anteckningen hittades inte",
+        "not-found-text": "Denna delningslänk är ogiltig, har återtats eller anteckningen har tagits bort.",
+        "loading": "Laddar…",
+        "copy-link": "Kopiera länk",
+        "link-copied": "Länk kopierad"
     }
 }

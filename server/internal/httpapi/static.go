@@ -13,8 +13,9 @@ func fileHandler(sourceDir, prefix string) http.Handler {
 }
 
 // handleSPA serves index.html so the client can switch on the pathname for the
-// four view prefixes.
+// view prefixes. The token-gated prefixes (/s/, /invite/, /reset/, /setup/)
+// get the public surface's protective headers on top of no-store.
 func (h *Handler) handleSPA(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+	writePublicHeaders(w)
 	http.ServeFile(w, r, filepath.Join(h.sourceDir, "index.html"))
 }

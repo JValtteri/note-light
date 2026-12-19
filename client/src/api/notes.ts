@@ -64,9 +64,10 @@ export async function promoteLocalNoteToServer(
     localId: string,
     localText: string,
     createdAtMs: number,
+    share?: boolean,
 ): Promise<PromotionResult> {
     try {
-        const server = await createNote(localText, createdAtMs);
+        const server = await createNote(localText, createdAtMs, share);
         const record = promoteLocalToOnlineRecord(server, localText);
         return { ok: true, record };
     } catch (error) {
@@ -79,7 +80,7 @@ export async function promoteLocalNoteToServer(
 // push; the retry budget bounds a persistently moving server.
 const MAX_REBASE_ATTEMPTS = 3;
 
-export async function saveOnlineNoteToServer(id: string): Promise<SaveOnlineResult> {
+export async function saveOnlineNoteToServer(id: string, share?: boolean): Promise<SaveOnlineResult> {
     return serializeNotePush(id, async () => {
         for (let attempt = 0; ; attempt++) {
             const record = loadOnlineNote(id);
@@ -87,7 +88,7 @@ export async function saveOnlineNoteToServer(id: string): Promise<SaveOnlineResu
                 return { ok: false, kind: "error", error: new Error(`No online note: ${id}`) };
             }
             try {
-                const server = await updateNote(id, record.text, record.revision);
+                const server = await updateNote(id, record.text, record.revision, share);
                 const next: OnlineCache = {
                     ...record,
                     text: server.text,

@@ -30,7 +30,15 @@
         "unlink": "Keep on this device only",
         "confirm-delete-online": "This deletes the note from the server and from this device.",
         "unlink-confirm": "This deletes the server copy and keeps the note on this device only. The note will no longer sync.",
-        "orphaned": "The server copy of this note was deleted. A local copy was kept on this device."
+        "orphaned": "The server copy of this note was deleted. A local copy was kept on this device.",
+        "share-with-link": "Share with a link"
+    },
+    "share": {
+        "not-found": "Note not found",
+        "not-found-text": "This shared link is invalid, was revoked, or the note was deleted.",
+        "loading": "Loading…",
+        "copy-link": "Copy link",
+        "link-copied": "Link copied"
     },
     "login": {
         "login": "Sign In",

@@ -25,6 +25,7 @@ type Options struct {
 	RequestSizeLimit int64
 	Limiter          *ratelimiter.IPLimiter // general limit; nil disables
 	AuthLimiter      *ratelimiter.IPLimiter // setup/auth limit; nil disables
+	PublicLimiter    *ratelimiter.IPLimiter // public share lookup limit; nil disables
 	TrustProxy       bool
 }
 
@@ -40,6 +41,7 @@ type Handler struct {
 	requestSizeLimit int64
 	limiter          *ratelimiter.IPLimiter
 	authLimiter      *ratelimiter.IPLimiter
+	publicLimiter    *ratelimiter.IPLimiter
 	trustProxy       bool
 }
 
@@ -72,6 +74,7 @@ func New(opts Options) (http.Handler, error) {
 		requestSizeLimit: opts.RequestSizeLimit,
 		limiter:          opts.Limiter,
 		authLimiter:      opts.AuthLimiter,
+		publicLimiter:    opts.PublicLimiter,
 		trustProxy:       opts.TrustProxy,
 	}
 
@@ -105,6 +108,8 @@ func (h *Handler) routes() http.Handler {
 	api.HandleFunc("PUT /api/notes/{id}", h.handleUpdateNote)
 	api.HandleFunc("DELETE /api/notes/{id}", h.handleDeleteNote)
 
+	api.HandleFunc("GET /api/public/notes/{token}", h.handlePublicNote)
+
 	api.HandleFunc("/", h.handleAPINotFound)
 
 	mux := http.NewServeMux()
@@ -133,8 +138,11 @@ func (h *Handler) rateLimit(next http.Handler) http.Handler {
 		}
 
 		limiter := h.limiter
-		if isAuthPath(r.URL.Path) {
+		switch {
+		case isAuthPath(r.URL.Path):
 			limiter = h.authLimiter
+		case isPublicPath(r.URL.Path):
+			limiter = h.publicLimiter
 		}
 		if limiter != nil {
 			ip := ratelimiter.ClientIP(r, h.trustProxy)
@@ -153,4 +161,8 @@ func isAPIPath(path string) bool {
 
 func isAuthPath(path string) bool {
 	return strings.HasPrefix(path, "/api/setup/") || strings.HasPrefix(path, "/api/auth/")
+}
+
+func isPublicPath(path string) bool {
+	return strings.HasPrefix(path, "/api/public/")
 }

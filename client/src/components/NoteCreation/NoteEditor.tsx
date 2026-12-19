@@ -50,6 +50,11 @@ function NoteEditor ({show, user, update}: Props) {
     const [dialogText, setDialogText] = useState("---nothing---");
     const [confiramtionDialogVisible, setConfirmationDialogVisible] = useState(false);
 
+    // Ticket 13: sharing a Local note. Ticking the box turns the primary
+    // action into "Save on server" (create + share in one request); a plain
+    // local Save never shares.
+    const [shareWithLink, setShareWithLink] = useState(false);
+
     // Named input elements
     const dateInput  = document.getElementById("date");
     const startInput = document.getElementById("start-time");
@@ -59,6 +64,7 @@ function NoteEditor ({show, user, update}: Props) {
 
     useEffect( () => {
         setnoteID(show.value.noteID);
+        setShareWithLink(false);
         if (show.value.noteID == "none") {
             clearForm();
         } else if (show.value.noteID[0] == "L" || show.value.noteID[0] == "C") {
@@ -163,7 +169,7 @@ function NoteEditor ({show, user, update}: Props) {
         }
     };
 
-    const handleSaveOnServer = async () => {
+    const handleSaveOnServer = async (share?: boolean) => {
         try {
             let localId = noteID;
             let createdSeconds = createdDt;
@@ -181,7 +187,7 @@ function NoteEditor ({show, user, update}: Props) {
                 return;
             }
             const createdAtMs = secondsToMs(createdSeconds);
-            const promoted = await promoteLocalNoteToServer(localId, noteText, createdAtMs);
+            const promoted = await promoteLocalNoteToServer(localId, noteText, createdAtMs, share);
             if (!promoted.ok) {
                 const message = promoted.error instanceof ApiError ? promoted.error.message : t("note.save-on-server-failed");
                 setDialogText(message || t("note.save-on-server-failed"));
@@ -255,15 +261,31 @@ function NoteEditor ({show, user, update}: Props) {
                 <textarea id="event-desctiption" value={noteText} onChange={e => setNoteText(e.target.value)} required></textarea>
 
                 <div className="buttons editor-buttons">
-                    <button id="publish" className="selected"  onClick={ handleSave }>
-                        {t("common.save")}
-                    </button>
-                    {canSaveOnServer && (
+                    {shareWithLink ? (
+                        <button id="save-server" className="selected" onClick={ () => void handleSaveOnServer(true) }>
+                            {t("note.save-on-server")}
+                        </button>
+                    ) : (
+                        <button id="publish" className="selected"  onClick={ handleSave }>
+                            {t("common.save")}
+                        </button>
+                    )}
+                    {canSaveOnServer && !shareWithLink && (
                         <button id="save-server" onClick={ () => void handleSaveOnServer() }>
                             {t("note.save-on-server")}
                         </button>
                     )}
                 </div>
+                {canSaveOnServer && (
+                    <label className="share-tickbox">
+                        <input
+                            type="checkbox"
+                            checked={shareWithLink}
+                            onChange={e => setShareWithLink(e.target.checked)}
+                        />
+                        {t("note.share-with-link")}
+                    </label>
+                )}
             </Frame>
             <Popup show={confiramtionDialogVisible} onHide={() => setConfirmationDialogVisible(false)}>
                 {dialogText}

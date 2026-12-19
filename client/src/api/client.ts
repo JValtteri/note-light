@@ -303,3 +303,24 @@ export async function updateNote(
 export async function deleteNoteOnline(id: string): Promise<void> {
     await request<void>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+/** The public, owner-free shape of a shared note. */
+export interface PublicNote {
+    text: string;
+    modified_at: number; // unix ms
+}
+
+/**
+ * Fetch a shared note by its public token. The endpoint ignores cookies and
+ * the fetch never sends them: the token alone is the credential.
+ */
+export async function fetchPublicNote(token: string): Promise<PublicNote> {
+    const response = await fetch(`/api/public/notes/${encodeURIComponent(token)}`, {
+        method: "GET",
+        credentials: "omit",
+    });
+    if (!response.ok) {
+        throw await errorFromResponse(response);
+    }
+    return await response.json() as PublicNote;
+}

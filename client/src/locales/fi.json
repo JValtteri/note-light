@@ -30,7 +30,15 @@
         "unlink": "Säilytä vain tällä laitteella",
         "confirm-delete-online": "Tämä poistaa muistiinpanon palvelimelta ja tästä laitteesta.",
         "unlink-confirm": "Tämä poistaa palvelinkopion ja säilyttää muistiinpanon vain tällä laitteella. Muistiinpano ei enää synkronoidu.",
-        "orphaned": "Tämän muistiinpanon palvelinkopio poistettiin. Paikallinen kopio säilytettiin tälle laitteelle."
+        "orphaned": "Tämän muistiinpanon palvelinkopio poistettiin. Paikallinen kopio säilytettiin tälle laitteelle.",
+        "share-with-link": "Jaa linkillä"
+    },
+    "share": {
+        "not-found": "Muistiinpanoa ei löytynyt",
+        "not-found-text": "Tämä jaettu linkki on virheellinen, se on peruutettu tai muistiinpano on poistettu.",
+        "loading": "Ladataan…",
+        "copy-link": "Kopioi linkki",
+        "link-copied": "Linkki kopioitu"
     },
     "login": {
         "login": "Kirjaudu",

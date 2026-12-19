@@ -34,7 +34,7 @@ import {
     type OnlineCache,
 } from './online';
 import { loadNoteById } from './local';
-import { deleteOnlineNote, flushPendingOnlineDeletes, saveOnlineNoteToServer, unlinkOnlineNote } from './notes';
+import { deleteOnlineNote, flushPendingOnlineDeletes, promoteLocalNoteToServer, saveOnlineNoteToServer, unlinkOnlineNote } from './notes';
 
 const originalFetch = globalThis.fetch;
 
@@ -405,6 +405,55 @@ describe("unlinkOnlineNote", () => {
 
         expect(result.ok).toBe(false);
         expect(mock).not.toHaveBeenCalled();
+    });
+});
+
+describe("share propagation", () => {
+    test("promoteLocalNoteToServer sends share:true with the create", async () => {
+        const mock = queueFetch([okResponse(serverNote({ shared: true, share_token: "tok" }))]);
+
+        const result = await promoteLocalNoteToServer("L100", "shared words", 100000, true);
+
+        expect(result.ok).toBe(true);
+        const body = JSON.parse((mock.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        expect(body.share).toBe(true);
+        expect(result.ok && result.record.shared).toBe(true);
+        expect(result.ok && result.record.share_token).toBe("tok");
+    });
+
+    test("promoteLocalNoteToServer without share omits the field", async () => {
+        const mock = queueFetch([okResponse(serverNote())]);
+
+        const result = await promoteLocalNoteToServer("L100", "plain words", 100000);
+
+        expect(result.ok).toBe(true);
+        const body = JSON.parse((mock.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        expect(body.share).toBeUndefined();
+    });
+
+    test("saveOnlineNoteToServer sends the tickbox share state and caches it", async () => {
+        seedRecord({ shared: false, share_token: null });
+        const mock = queueFetch([okResponse(serverNote({ shared: true, share_token: "tok" }))]);
+
+        const result = await saveOnlineNoteToServer("C100-u1", true);
+
+        expect(result.ok).toBe(true);
+        const body = JSON.parse((mock.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        expect(body.share).toBe(true);
+        expect(loadOnlineNote("C100-u1")?.shared).toBe(true);
+        expect(loadOnlineNote("C100-u1")?.share_token).toBe("tok");
+    });
+
+    test("saveOnlineNoteToServer without a share argument leaves sharing untouched", async () => {
+        seedRecord({ shared: true, share_token: "tok" });
+        const mock = queueFetch([okResponse(serverNote({ shared: true, share_token: "tok" }))]);
+
+        const result = await saveOnlineNoteToServer("C100-u1");
+
+        expect(result.ok).toBe(true);
+        const body = JSON.parse((mock.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        expect(body.share).toBeUndefined();
+        expect(loadOnlineNote("C100-u1")?.shared).toBe(true);
     });
 });
 

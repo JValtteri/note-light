@@ -61,6 +61,8 @@ type Note struct {
 	CreatedAt  int64
 	ModifiedAt int64
 	Revision   int64
+	// ShareToken is the raw share token when the note is shared, nil otherwise.
+	ShareToken *string
 }
 
 // Store is a handle to the SQLite database.
@@ -489,15 +491,27 @@ func (s *Store) UpdateUserPassword(ctx context.Context, userID, passwordHash str
 	return nil
 }
 
-const noteColumns = "id, user_id, text, created_at, modified_at, revision"
+const noteColumns = "n.id, n.user_id, n.text, n.created_at, n.modified_at, n.revision, sh.token"
+
+// noteFrom joins notes with their share row so a single scan carries the
+// sharing state. The LEFT JOIN keeps unshared notes intact.
+const noteFrom = "FROM notes n LEFT JOIN shares sh ON sh.note_id = n.id"
 
 func scanNote(row interface{ Scan(...any) error }) (Note, error) {
 	var n Note
-	err := row.Scan(&n.ID, &n.UserID, &n.Text, &n.CreatedAt, &n.ModifiedAt, &n.Revision)
+	var token sql.NullString
+	err := row.Scan(&n.ID, &n.UserID, &n.Text, &n.CreatedAt, &n.ModifiedAt, &n.Revision, &token)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Note{}, ErrNotFound
 	}
-	return n, err
+	if err != nil {
+		return n, err
+	}
+	if token.Valid {
+		value := token.String
+		n.ShareToken = &value
+	}
+	return n, nil
 }
 
 // CreateNote inserts a note. A duplicate ID returns ErrNoteIDTaken.
@@ -515,13 +529,13 @@ VALUES (?, ?, ?, ?, ?, ?)`,
 // GetNote returns one note owned by userID.
 func (s *Store) GetNote(ctx context.Context, userID, id string) (Note, error) {
 	return scanNote(s.db.QueryRowContext(ctx,
-		"SELECT "+noteColumns+" FROM notes WHERE id = ? AND user_id = ?", id, userID))
+		"SELECT "+noteColumns+" "+noteFrom+" WHERE n.id = ? AND n.user_id = ?", id, userID))
 }
 
 // ListNotes returns a user's notes, most recently modified first.
 func (s *Store) ListNotes(ctx context.Context, userID string) ([]Note, error) {
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT "+noteColumns+" FROM notes WHERE user_id = ? ORDER BY modified_at DESC, id DESC",
+		"SELECT "+noteColumns+" "+noteFrom+" WHERE n.user_id = ? ORDER BY n.modified_at DESC, n.id DESC",
 		userID)
 	if err != nil {
 		return nil, err
@@ -551,7 +565,7 @@ func (s *Store) UpdateNote(
 	var updated Note
 	err := s.withImmediate(ctx, func(conn *sql.Conn) error {
 		current, err := scanNote(conn.QueryRowContext(ctx,
-			"SELECT "+noteColumns+" FROM notes WHERE id = ? AND user_id = ?", id, userID))
+			"SELECT "+noteColumns+" "+noteFrom+" WHERE n.id = ? AND n.user_id = ?", id, userID))
 		if err != nil {
 			return err
 		}
@@ -577,9 +591,56 @@ WHERE id = ? AND user_id = ?`,
 }
 
 // DeleteNote removes one note owned by userID. It is idempotent: deleting a
-// missing note succeeds.
+// missing note succeeds. The shares row dies with the note via the foreign-key
+// cascade, which kills the public link.
 func (s *Store) DeleteNote(ctx context.Context, userID, id string) error {
 	_, err := s.db.ExecContext(ctx,
 		"DELETE FROM notes WHERE id = ? AND user_id = ?", id, userID)
 	return err
+}
+
+// SetShareToken stores the share token for a note. An existing share row is
+// never overwritten: saving a shared note again keeps its token, and
+// re-enabling sharing after a revoke inserts a fresh one.
+func (s *Store) SetShareToken(ctx context.Context, noteID, token string, createdAt int64) error {
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO shares (note_id, token, created_at)
+VALUES (?, ?, ?)
+ON CONFLICT(note_id) DO NOTHING`, noteID, token, createdAt)
+	return err
+}
+
+// DeleteShare removes the share row of a note, killing its public link. It is
+// idempotent: deleting a missing share succeeds.
+func (s *Store) DeleteShare(ctx context.Context, noteID string) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM shares WHERE note_id = ?", noteID)
+	return err
+}
+
+// ShareTokenForNote returns the raw share token of a note. The second result
+// is false when the note is not shared.
+func (s *Store) ShareTokenForNote(ctx context.Context, noteID string) (string, bool, error) {
+	var token string
+	err := s.db.QueryRowContext(ctx,
+		"SELECT token FROM shares WHERE note_id = ?", noteID).Scan(&token)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return token, true, nil
+}
+
+// PublicNoteByToken resolves a share token to the shared note's text and
+// modification time. Unknown, revoked or deleted tokens return ErrNotFound.
+func (s *Store) PublicNoteByToken(ctx context.Context, token string) (text string, modifiedAt int64, err error) {
+	err = s.db.QueryRowContext(ctx, `
+SELECT n.text, n.modified_at
+FROM shares sh JOIN notes n ON n.id = sh.note_id
+WHERE sh.token = ?`, token).Scan(&text, &modifiedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	return text, modifiedAt, err
 }

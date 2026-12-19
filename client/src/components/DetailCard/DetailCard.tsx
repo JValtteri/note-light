@@ -42,6 +42,21 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
     // Ticket 11: the delete/unlink confirmations warn when a Share link stays
     // live until the operation reaches the server (shared flag from ticket 09).
     const isSharedOnlineNote = isOnlineNote && (loadOnlineNote(show.value.noteID)?.shared ?? false);
+    // Ticket 13: the public share link for a shared Online note.
+    const shareToken = isOnlineNote ? loadOnlineNote(show.value.noteID)?.share_token ?? null : null;
+    const [copiedShareLink, setCopiedShareLink] = useState(false);
+
+    const handleCopyShareLink = () => {
+        if (!shareToken) return;
+        const url = `${window.location.origin}/s/${shareToken}`;
+        void navigator.clipboard?.writeText(url).then(
+            () => {
+                setCopiedShareLink(true);
+                window.setTimeout(() => setCopiedShareLink(false), 2000);
+            },
+            () => console.warn("clipboard write failed"),
+        );
+    };
 
     const handleDeleteEvent = () => {
         const targetID = show.value.noteID;
@@ -175,6 +190,11 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
                         {t("note.unlink")}
                     </button>
                 }
+                {isSharedOnlineNote && shareToken && (
+                    <button onClick={ handleCopyShareLink }>
+                        {copiedShareLink ? t("share.link-copied") : t("share.copy-link")}
+                    </button>
+                )}
             </div>
 
             <ConfirmDialog
