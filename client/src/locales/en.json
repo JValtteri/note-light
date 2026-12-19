@@ -24,6 +24,7 @@
         "offline": "Offline",
         "pending": "Pending",
         "conflict": "Conflict",
+        "conflict-markers-present": "Unresolved conflict markers in the note. Resolve the sections between <<<<<<< local, ======= and >>>>>>> server, then save again.",
         "online": "Online",
         "shared": "Shared"
     },

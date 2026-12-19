@@ -151,6 +151,7 @@
         "offline": "Offline",
         "pending": "Väntar",
         "conflict": "Konflikt",
+        "conflict-markers-present": "Olösta konfliktmarkörer i anteckningen. Lös avsnitten mellan <<<<<<< local, ======= och >>>>>>> server och spara igen.",
         "online": "På servern",
         "shared": "Delad"
     }

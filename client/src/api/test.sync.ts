@@ -97,19 +97,42 @@ describe("reconcilePulledNotes", () => {
         expect(record?.dirty).toBe(false);
     });
 
-    test("does not overwrite dirty records on pull", () => {
+    test("rebases dirty records on pull instead of overwriting them (ticket 10)", () => {
         const local = dirtyRecord({ text: "my offline edit", revision: 1, offline: false });
         saveOnlineNote(local);
         addToNoteIndex(local.id);
 
         const result = reconcilePulledNotes([remote({ text: "server changed", revision: 2, modified_at: 999 })]);
 
-        expect(result.changed).toBe(false);
+        expect(result.changed).toBe(true);
         const record = loadOnlineNote("C100-u1");
-        expect(record?.text).toBe("my offline edit");
-        expect(record?.base_text).toBe("server text");
-        expect(record?.revision).toBe(1);
+        // Overlapping edits surface as conflict markers in the note text.
+        expect(record?.text).toContain("<<<<<<< local");
+        expect(record?.text).toContain("my offline edit");
+        expect(record?.text).toContain("server changed");
+        expect(record?.text).toContain(">>>>>>> server");
         expect(record?.dirty).toBe(true);
+        expect(record?.conflict).toBe(true);
+        expect(record?.base_text).toBe("server changed");
+        expect(record?.revision).toBe(2);
+        expect(record?.offline).toBe(false);
+    });
+
+    test("clean-merges disjoint dirty edits on pull and keeps the note pending", () => {
+        // Local edits the first word; the server edits the middle word.
+        const local = dirtyRecord({ text: "ALPHA beta gamma", base_text: "alpha beta gamma", revision: 1 });
+        saveOnlineNote(local);
+        addToNoteIndex(local.id);
+
+        const result = reconcilePulledNotes([remote({ text: "alpha BETA gamma", revision: 2, modified_at: 999 })]);
+
+        expect(result.changed).toBe(true);
+        const record = loadOnlineNote("C100-u1");
+        expect(record?.text).toBe("ALPHA BETA gamma");
+        expect(record?.dirty).toBe(true);
+        expect(record?.conflict).toBe(false);
+        expect(record?.base_text).toBe("alpha BETA gamma");
+        expect(record?.revision).toBe(2);
     });
 
     test("removes clean cached records absent remotely", () => {

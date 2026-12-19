@@ -24,6 +24,7 @@
         "offline": "Offline",
         "pending": "Odottaa",
         "conflict": "Ristiriita",
+        "conflict-markers-present": "Ristiriitamerkinnät vielä jäljellä muistiinpanossa. Ratkaise <<<<<<< local, ======= ja >>>>>>> server -osiot ja tallenna uudelleen.",
         "online": "Palvelimella",
         "shared": "Jaettu"
     },

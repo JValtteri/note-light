@@ -16,6 +16,7 @@ import { promoteLocalNoteToServer, saveOnlineNoteToServer } from "../../api/note
 import { addToNoteIndex, loadOnlineNote, msToSeconds, saveOnlineNote, secondsToMs } from "../../api/online";
 import { ApiError } from "../../api/client";
 import { pullNotesFromServer } from "../../api/sync";
+import { hasUnresolvedConflictMarkers } from "../../sync/merge";
 
 
 const loadingEvents = signal(false);
@@ -104,6 +105,12 @@ function NoteEditor ({show, user, update}: Props) {
         // Online note: local save always happens, then push.
         const existing = loadOnlineNote(noteID);
         if (existing) {
+            if (hasUnresolvedConflictMarkers(noteText)) {
+                // Warning only: the save proceeds and the push retries against
+                // the current revision; the user resolves markers as ordinary text.
+                setDialogText(t("note.conflict-markers-present"));
+                setConfirmationDialogVisible(true);
+            }
             const next = {
                 ...existing,
                 text: noteText,
@@ -121,17 +128,12 @@ function NoteEditor ({show, user, update}: Props) {
                 }
             }
             if (!pushed.ok && pushed.kind === "conflict") {
-                // Ticket 10 owns rebase/conflict UI. Keep dirty and store server revision/base.
+                // Ticket 10: the rebase stored merged text with conflict markers
+                // (dirty, conflict). Refresh the editor so the user can resolve
+                // the markers as ordinary text and save again.
                 const current = loadOnlineNote(noteID);
                 if (current) {
-                    saveOnlineNote({
-                        ...current,
-                        base_text: pushed.server.text,
-                        revision: pushed.server.revision,
-                        dirty: true,
-                        conflict: true,
-                        offline: false,
-                    });
+                    setNoteText(current.text);
                 }
             }
             if (pushed.ok) {

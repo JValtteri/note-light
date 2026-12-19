@@ -1,5 +1,6 @@
 import { ApiError, getNote, listNotes, type NoteDTO } from "./client";
 import { isConnectivityError } from "./notes";
+import { rebaseWithFallback } from "../sync/rebase";
 import {
     addToNoteIndex,
     loadOnlineNote,
@@ -10,6 +11,7 @@ import {
     removeOnlineNote,
     saveOnlineNote,
     writePendingOnlineDeletes,
+    type OnlineCache,
 } from "./online";
 
 export type PullResult = {
@@ -34,16 +36,30 @@ function upsertCleanRecord(remote: NoteDTO): boolean {
         return true;
     }
     if (existing.dirty) {
-        // Ticket 10 owns dirty-note rebase/conflict handling.
-        // Do not overwrite dirty local text/base/revision.
-        // Apply server metadata (shared/share_token) and clear offline on contact.
-        const next = {
+        // Ticket 10: rebase the local text onto the server version with a
+        // word-level three-way merge instead of dropping one side. The merged
+        // (or marker-conflicted) text stays dirty so the next save pushes it;
+        // apply server metadata and clear offline on contact.
+        const outcome = rebaseWithFallback(existing.base_text, existing.text, remote.text);
+        const next: OnlineCache = {
             ...existing,
+            text: outcome.text,
+            created_at: remote.created_at,
+            modified_at: remote.modified_at,
+            revision: remote.revision,
+            base_text: remote.text,
+            dirty: outcome.kind !== "adopt-server",
+            conflict: outcome.kind === "merged" && outcome.conflict,
             shared: remote.shared,
             share_token: remote.share_token ?? null,
             offline: false,
         };
         const same =
+            existing.text === next.text &&
+            existing.revision === next.revision &&
+            existing.dirty === next.dirty &&
+            existing.conflict === next.conflict &&
+            existing.base_text === next.base_text &&
             existing.shared === next.shared &&
             (existing.share_token ?? null) === (next.share_token ?? null) &&
             existing.offline === false;
