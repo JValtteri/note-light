@@ -24,14 +24,25 @@ if (!g.Response) {
 }
 
 import type { NoteDTO } from './client';
-import { loadOnlineNote, saveOnlineNote, type OnlineCache } from './online';
-import { saveOnlineNoteToServer } from './notes';
+import {
+    addToNoteIndex,
+    loadOnlineNote,
+    readNoteIndex,
+    readPendingOnlineDeletes,
+    saveOnlineNote,
+    writePendingOnlineDeletes,
+    type OnlineCache,
+} from './online';
+import { loadNoteById } from './local';
+import { deleteOnlineNote, flushPendingOnlineDeletes, saveOnlineNoteToServer, unlinkOnlineNote } from './notes';
 
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
     globalThis.fetch = originalFetch;
     localStorage.clear();
+    jest.restoreAllMocks();
+    jest.useRealTimers();
 });
 
 function serverNote(overrides: Partial<NoteDTO> = {}): NoteDTO {
@@ -72,6 +83,17 @@ function conflictResponse(note: NoteDTO): Response {
 
 function okResponse(note: NoteDTO): Response {
     return new Response(JSON.stringify(note), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
+function noContentResponse(): Response {
+    return new Response(null, { status: 204 });
+}
+
+function notFoundResponse(): Response {
+    return new Response(JSON.stringify({ error: "not_found", message: "Note not found." }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+    });
 }
 
 function queueFetch(responses: Response[]): jest.Mock {
@@ -195,6 +217,194 @@ describe("saveOnlineNoteToServer rebase on 409", () => {
         expect(first.ok).toBe(true);
         expect(second.ok).toBe(true);
         expect(maxInFlight).toBe(1);
+    });
+});
+
+describe("deleteOnlineNote", () => {
+    test("online delete removes the local record and calls the idempotent DELETE endpoint", async () => {
+        seedRecord();
+        addToNoteIndex("C100-u1");
+        const mock = queueFetch([noContentResponse()]);
+
+        const result = await deleteOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.queued).toBe(false);
+        expect(mock).toHaveBeenCalledWith("/api/notes/C100-u1", expect.objectContaining({ method: "DELETE" }));
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual([]);
+        expect(readPendingOnlineDeletes()).toEqual([]);
+    });
+
+    test("offline delete queues the id so the note does not come back", async () => {
+        seedRecord();
+        addToNoteIndex("C100-u1");
+        globalThis.fetch = jest.fn(async () => { throw new TypeError("network down"); }) as unknown as typeof fetch;
+
+        const result = await deleteOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.queued).toBe(true);
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual([]);
+        expect(readPendingOnlineDeletes()).toEqual(["C100-u1"]);
+    });
+
+    test("delete treats a 404 as already deleted and clears the queue entry", async () => {
+        seedRecord();
+        addToNoteIndex("C100-u1");
+        queueFetch([notFoundResponse()]);
+
+        const result = await deleteOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.queued).toBe(false);
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readPendingOnlineDeletes()).toEqual([]);
+    });
+
+    test("delete keeps the id queued when the server rejects with 500", async () => {
+        seedRecord();
+        addToNoteIndex("C100-u1");
+        queueFetch([new Response(JSON.stringify({ error: "boom", message: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } })]);
+
+        const result = await deleteOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.queued).toBe(true);
+        expect(readPendingOnlineDeletes()).toEqual(["C100-u1"]);
+    });
+
+    test("delete refuses a non-online id without calling the server", async () => {
+        const mock = queueFetch([]);
+
+        const result = await deleteOnlineNote("L100");
+
+        expect(result.ok).toBe(false);
+        expect(mock).not.toHaveBeenCalled();
+    });
+});
+
+describe("flushPendingOnlineDeletes", () => {
+    test("flushes queued deletes in order and clears the queue", async () => {
+        writePendingOnlineDeletes(["C1-u", "C2-u"]);
+        const mock = queueFetch([noContentResponse(), noContentResponse()]);
+
+        await flushPendingOnlineDeletes();
+
+        expect(mock.mock.calls.map((call) => (call as unknown as [string, RequestInit])[0]))
+            .toEqual(["/api/notes/C1-u", "/api/notes/C2-u"]);
+        expect(readPendingOnlineDeletes()).toEqual([]);
+    });
+
+    test("flush stops at the first connectivity failure and keeps the rest queued", async () => {
+        writePendingOnlineDeletes(["C1-u", "C2-u"]);
+        let calls = 0;
+        globalThis.fetch = jest.fn(async () => {
+            calls++;
+            if (calls === 1) return noContentResponse();
+            throw new TypeError("network down");
+        }) as unknown as typeof fetch;
+
+        await flushPendingOnlineDeletes();
+
+        expect(calls).toBe(2);
+        expect(readPendingOnlineDeletes()).toEqual(["C2-u"]);
+    });
+
+    test("flush treats a 404 as deleted", async () => {
+        writePendingOnlineDeletes(["C1-u"]);
+        queueFetch([notFoundResponse()]);
+
+        await flushPendingOnlineDeletes();
+
+        expect(readPendingOnlineDeletes()).toEqual([]);
+    });
+});
+
+describe("unlinkOnlineNote", () => {
+    test("unlink deletes the server copy and restores the L<created> local note", async () => {
+        seedRecord({
+            id: "C1765791234000-u1",
+            text: "keep me",
+            created_at: 1765791234000,
+            modified_at: 1765791235000,
+            dirty: false,
+        });
+        addToNoteIndex("C1765791234000-u1");
+        const mock = queueFetch([noContentResponse()]);
+
+        const result = await unlinkOnlineNote("C1765791234000-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.localId).toBe("L1765791234");
+        expect(result.ok && result.queued).toBe(false);
+        expect(mock).toHaveBeenCalledWith("/api/notes/C1765791234000-u1", expect.objectContaining({ method: "DELETE" }));
+        expect(loadOnlineNote("C1765791234000-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual(["L1765791234"]);
+        const restored = loadNoteById("L1765791234");
+        expect(restored.Note).toBe("keep me");
+        expect(restored.DtCreated).toBe(1765791234);
+        expect(restored.DtModified).toBe(1765791235);
+    });
+
+    test("unlink falls back to the current timestamp when the restored L id is occupied", async () => {
+        seedRecord({ id: "C100-u1", text: "collision", created_at: 100000, modified_at: 200000 });
+        addToNoteIndex("C100-u1");
+        localStorage.setItem("L100", "100;200;Zm9v");
+        jest.useFakeTimers();
+        jest.setSystemTime(1700000000000);
+        const mock = queueFetch([noContentResponse()]);
+
+        const result = await unlinkOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.localId).toBe("L1700000000");
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toContain("L1700000000");
+        expect(loadNoteById("L1700000000").Note).toBe("collision");
+        // The occupied L100 note is untouched.
+        expect(loadNoteById("L100").Note).toBe("foo");
+        expect(mock).toHaveBeenCalledTimes(1);
+    });
+
+    test("unlink while offline restores the local copy and queues the server delete", async () => {
+        seedRecord({ id: "C100-u1", text: "offline unlink", created_at: 100000, modified_at: 200000 });
+        addToNoteIndex("C100-u1");
+        globalThis.fetch = jest.fn(async () => { throw new TypeError("network down"); }) as unknown as typeof fetch;
+
+        const result = await unlinkOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.queued).toBe(true);
+        expect(result.ok && result.localId).toBe("L100");
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual(["L100"]);
+        expect(loadNoteById("L100").Note).toBe("offline unlink");
+        expect(readPendingOnlineDeletes()).toEqual(["C100-u1"]);
+    });
+
+    test("unlink treats a 404 as the server copy already gone", async () => {
+        seedRecord({ id: "C100-u1", text: "gone server side", created_at: 100000, modified_at: 200000 });
+        addToNoteIndex("C100-u1");
+        queueFetch([notFoundResponse()]);
+
+        const result = await unlinkOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(true);
+        expect(result.ok && result.queued).toBe(false);
+        expect(result.ok && result.localId).toBe("L100");
+        expect(readNoteIndex()).toEqual(["L100"]);
+        expect(readPendingOnlineDeletes()).toEqual([]);
+    });
+
+    test("unlink of a missing note fails without calling the server", async () => {
+        const mock = queueFetch([]);
+
+        const result = await unlinkOnlineNote("C100-u1");
+
+        expect(result.ok).toBe(false);
+        expect(mock).not.toHaveBeenCalled();
     });
 });
 

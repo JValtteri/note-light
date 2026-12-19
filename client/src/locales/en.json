@@ -26,7 +26,11 @@
         "conflict": "Conflict",
         "conflict-markers-present": "Unresolved conflict markers in the note. Resolve the sections between <<<<<<< local, ======= and >>>>>>> server, then save again.",
         "online": "Online",
-        "shared": "Shared"
+        "shared": "Shared",
+        "unlink": "Keep on this device only",
+        "confirm-delete-online": "This deletes the note from the server and from this device.",
+        "unlink-confirm": "This deletes the server copy and keeps the note on this device only. The note will no longer sync.",
+        "orphaned": "The server copy of this note was deleted. A local copy was kept on this device."
     },
     "login": {
         "login": "Sign In",
@@ -82,7 +86,8 @@
         "confirm-delete-account": "Are you sure you want to delete account '{name}'?",
         "no-takebacks": "This action is not reversible!",
         "changeing role": "Changeing: '{name}' to '{role}'",
-        "are you sure": "Are you sure you want to do this?"
+        "are you sure": "Are you sure you want to do this?",
+        "share-stays-live": "This note is shared. The Share link stays live until the operation reaches the server."
     },
     "Error: Authentication failed": "Authentication failed",
     "Username length must be at least 4 characters": "Username length must be at least 4 characters",

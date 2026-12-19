@@ -67,7 +67,8 @@
         "confirm-delete-account": "Är du säker på att du vill ta bort kontot '{name}'?",
         "no-takebacks": "Detta kan inte återkallas!",
         "changeing role": "Ändrar '{name}' roll till '{role}'",
-        "are you sure": "Är du säker på att du vill göra detta?"
+        "are you sure": "Är du säker på att du vill göra detta?",
+        "share-stays-live": "Denna anteckning är delad. Delningslänken förblir aktiv tills operationen nått servern."
     },
     "Error: Authentication failed": "Autentisering misslyckades",
     "Username length must be at least 4 characters": "Användarnamnet måste vara minst 4 tecken",
@@ -153,6 +154,10 @@
         "conflict": "Konflikt",
         "conflict-markers-present": "Olösta konfliktmarkörer i anteckningen. Lös avsnitten mellan <<<<<<< local, ======= och >>>>>>> server och spara igen.",
         "online": "På servern",
-        "shared": "Delad"
+        "shared": "Delad",
+        "unlink": "Behåll endast på denna enhet",
+        "confirm-delete-online": "Detta tar bort anteckningen från servern och från denna enhet.",
+        "unlink-confirm": "Detta tar bort serverkopian och behåller anteckningen endast på denna enhet. Anteckningen synkroniseras inte längre.",
+        "orphaned": "Serverkopian av denna anteckning togs bort. En lokal kopia sparades på denna enhet."
     }
 }

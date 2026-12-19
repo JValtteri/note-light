@@ -24,14 +24,17 @@ if (!g.Response) {
 }
 
 import type { NoteDTO } from './client';
-import { loadNoteListItems } from './local';
+import { loadNoteById, loadNoteListItems } from './local';
 import {
     addToNoteIndex,
     loadOnlineNote,
     noteBadge,
     onlineRecordFromServer,
     readNoteIndex,
+    readNoteNotice,
+    readPendingOnlineDeletes,
     saveOnlineNote,
+    writePendingOnlineDeletes,
     type OnlineCache,
 } from './online';
 import { reconcileFetchedNote, reconcilePulledNotes, refreshOpenedNote, safePullNotes } from './sync';
@@ -148,15 +151,25 @@ describe("reconcilePulledNotes", () => {
         expect(readNoteIndex()).toEqual(["Ckeep-u"]);
     });
 
-    test("does not remove dirty cached records absent remotely (ticket 11 owns orphaning)", () => {
-        saveOnlineNote(dirtyRecord({ id: "Cdirty-u" }));
+    test("converts a dirty cached record absent remotely into a Local orphan (ticket 11)", () => {
+        saveOnlineNote(dirtyRecord({ id: "Cdirty-u", created_at: 100000, modified_at: 200000, text: "unsent edit" }));
         addToNoteIndex("Cdirty-u");
 
         const result = reconcilePulledNotes([]);
 
-        expect(result.changed).toBe(false);
-        expect(loadOnlineNote("Cdirty-u")?.dirty).toBe(true);
-        expect(readNoteIndex()).toEqual(["Cdirty-u"]);
+        expect(result.changed).toBe(true);
+        expect(loadOnlineNote("Cdirty-u")).toBeNull();
+        expect(readNoteIndex()).toEqual(["L100"]);
+        const orphan = loadNoteById("L100");
+        expect(orphan.Note).toBe("unsent edit");
+        expect(orphan.DtCreated).toBe(100);
+        expect(orphan.DtModified).toBe(200);
+        expect(readNoteNotice()).toBe("note.orphaned");
+
+        // A later update never re-creates the online record.
+        reconcilePulledNotes([]);
+        expect(loadOnlineNote("Cdirty-u")).toBeNull();
+        expect(readNoteIndex()).toEqual(["L100"]);
     });
 
     test("round-trips shared/share_token fields through reconciliation", () => {
@@ -167,6 +180,51 @@ describe("reconcilePulledNotes", () => {
         reconcilePulledNotes([remote({ shared: false, share_token: null, revision: 2, modified_at: 300 })]);
         expect(loadOnlineNote("C100-u1")?.shared).toBe(false);
         expect(loadOnlineNote("C100-u1")?.share_token).toBeNull();
+    });
+});
+
+describe("pending online deletes (ticket 11)", () => {
+    test("suppresses a pending delete while the server still lists the note", () => {
+        writePendingOnlineDeletes(["C100-u1"]);
+        // A stale local copy must not survive reconciliation either.
+        saveOnlineNote(onlineRecordFromServer(remote({ id: "C100-u1" })));
+        addToNoteIndex("C100-u1");
+
+        const result = reconcilePulledNotes([remote({ id: "C100-u1", text: "server text" })]);
+
+        expect(result.changed).toBe(true);
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual([]);
+        // The queue entry survives until the delete reaches the server.
+        expect(readPendingOnlineDeletes()).toEqual(["C100-u1"]);
+    });
+
+    test("completes a pending delete whose note is absent remotely", () => {
+        saveOnlineNote(onlineRecordFromServer(remote({ id: "C100-u1" })));
+        addToNoteIndex("C100-u1");
+        writePendingOnlineDeletes(["C100-u1"]);
+
+        const result = reconcilePulledNotes([]);
+
+        expect(result.changed).toBe(true);
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual([]);
+        expect(readPendingOnlineDeletes()).toEqual([]);
+    });
+
+    test("a pending dirty record absent remotely is deleted, not orphaned", () => {
+        // The delete intent is explicit: the queued delete wins over orphaning.
+        saveOnlineNote(dirtyRecord({ id: "C100-u1" }));
+        addToNoteIndex("C100-u1");
+        writePendingOnlineDeletes(["C100-u1"]);
+
+        const result = reconcilePulledNotes([]);
+
+        expect(result.changed).toBe(true);
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual([]);
+        expect(readPendingOnlineDeletes()).toEqual([]);
+        expect(readNoteNotice()).toBe("");
     });
 });
 
@@ -207,8 +265,8 @@ describe("refreshOpenedNote", () => {
         expect(readNoteIndex()).toEqual([]);
     });
 
-    test("404 leaves a dirty cached note for ticket 11", async () => {
-        saveOnlineNote(dirtyRecord());
+    test("404 on a dirty cached note converts it to a Local orphan (ticket 11)", async () => {
+        saveOnlineNote(dirtyRecord({ created_at: 100000, modified_at: 200000 }));
         addToNoteIndex("C100-u1");
         globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ error: "not_found", message: "x" }), {
             status: 404,
@@ -217,9 +275,12 @@ describe("refreshOpenedNote", () => {
 
         const result = await refreshOpenedNote("C100-u1");
 
-        expect(result.status).toBe("not-found-dirty");
-        expect(loadOnlineNote("C100-u1")?.text).toBe("local edit");
-        expect(loadOnlineNote("C100-u1")?.dirty).toBe(true);
+        expect(result.status).toBe("orphaned");
+        expect(result.status === "orphaned" && result.localId).toBe("L100");
+        expect(loadOnlineNote("C100-u1")).toBeNull();
+        expect(readNoteIndex()).toEqual(["L100"]);
+        expect(loadNoteById("L100").Note).toBe("local edit");
+        expect(readNoteNotice()).toBe("note.orphaned");
     });
 
     test("connectivity failure is reported as offline without mutating record", async () => {

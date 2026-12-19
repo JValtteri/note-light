@@ -31,6 +31,12 @@ export const NOTE_INDEX_KEY = "note-index";
 const PENDING_ONLINE_DELETES_KEY = "pending-online-deletes";
 const NOTE_NOTICE_KEY = "note-notice";
 
+/**
+ * Ticket 11: translation key stored in the one-shot `note-notice` slot when a
+ * dirty cached Online note is converted to a Local orphan after a remote delete.
+ */
+export const ORPHAN_NOTICE_KEY = "note.orphaned";
+
 export function parseNoteIndex(raw: string): string[] {
     if (!raw) return [];
     return raw.split(";").filter((id) => id.length > 0);
@@ -164,4 +170,8 @@ export function readNoteNotice(): string {
 
 export function writeNoteNotice(value: string): void {
     setLocalStorage(NOTE_NOTICE_KEY, value);
+}
+
+export function clearNoteNotice(): void {
+    clearLocalStorage(NOTE_NOTICE_KEY);
 }

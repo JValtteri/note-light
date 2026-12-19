@@ -13,8 +13,8 @@ import Frame from "../common/Frame/Frame";
 import ConfirmDialog from '../common/ConfirmDialog/ConfirmDialog';
 import MarkdownRenderer from '../MarkdownRenderer/MarkdownRenderer';
 import { deleteLocalNote, loadLocalNote, loadNoteById } from '../../api/local';
-import { deleteNoteOnline } from '../../api/client';
-import { removeOnlineNote, removeFromNoteIndex } from '../../api/online';
+import { deleteOnlineNote, unlinkOnlineNote, type DeleteOnlineResult, type UnlinkResult } from '../../api/notes';
+import { loadOnlineNote } from '../../api/online';
 import { refreshOpenedNote } from '../../api/sync';
 
 
@@ -31,21 +31,30 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
     useSignals();
     const { t } = useTranslation();
     const [noteDetails, setNoteDetails]           = useState({} as NoteResponse)
-    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+    const [confirmAction, setConfirmAction]       = useState<"none" | "delete" | "unlink">("none");
 
     const handleClose = () => show.value={noteID: "none", view: show.value.view};
     const requestUpdate = ()  => requestedUpdate.value = !requestedUpdate.value; // Request update of slot information
 
     const loadDetailsHandler = loadDetails(show, loadingNotes, setNoteDetails);
 
+    const isOnlineNote = show.value.noteID.startsWith("C");
+    // Ticket 11: the delete/unlink confirmations warn when a Share link stays
+    // live until the operation reaches the server (shared flag from ticket 09).
+    const isSharedOnlineNote = isOnlineNote && (loadOnlineNote(show.value.noteID)?.shared ?? false);
+
     const handleDeleteEvent = () => {
         const targetID = show.value.noteID;
+        setConfirmAction("none");
         handleClose();
         if (targetID.startsWith("C")) {
-            void deleteNoteOnline(targetID)
-                .then(() => {
-                    removeOnlineNote(targetID);
-                    removeFromNoteIndex(targetID);
+            // Ticket 11: local removal + idempotent server delete; offline the
+            // delete is queued so the note does not come back.
+            void deleteOnlineNote(targetID)
+                .then((result: DeleteOnlineResult) => {
+                    if (!result.ok) {
+                        console.warn("online delete failed");
+                    }
                     requestUpdate();
                 })
                 .catch((error: unknown) => {
@@ -68,12 +77,35 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
         }
     }
 
+    const handleUnlinkEvent = () => {
+        const targetID = show.value.noteID;
+        setConfirmAction("none");
+        // Ticket 11: unlink deletes the server copy and keeps a Local note.
+        void unlinkOnlineNote(targetID)
+            .then((result: UnlinkResult) => {
+                if (result.ok && result.localId) {
+                    show.value = { noteID: result.localId, view: "" };
+                    requestUpdate();
+                }
+            })
+            .catch((error: unknown) => {
+                console.warn(error);
+            });
+    }
+
     useEffect(() => {
         if (show.value.noteID === "none") return;
         if (show.value.noteID.startsWith("C")) {
             void (async () => {
                 if (user.value.loggedIn) {
-                    await refreshOpenedNote(show.value.noteID);
+                    const refreshed = await refreshOpenedNote(show.value.noteID);
+                    if (refreshed.status === "orphaned") {
+                        // Ticket 11: the remote delete was final; the note now
+                        // lives on this device as a Local orphan.
+                        show.value = { noteID: refreshed.localId, view: "" };
+                        requestUpdate();
+                        return;
+                    }
                 }
                 try {
                     setNoteDetails(loadNoteById(show.value.noteID));
@@ -135,24 +167,47 @@ function DetailCard( {show, user, requestedUpdate}: Props ) {
                 }}>
                     {t("common.edit")}
                 </button>
-                <button onClick={ () => setShowDeleteDialog(true) } className="red-button" >
+                <button onClick={ () => setConfirmAction("delete") } className="red-button" >
                     {t("common.delete")}
                 </button>
+                {isOnlineNote &&
+                    <button onClick={ () => setConfirmAction("unlink") }>
+                        {t("note.unlink")}
+                    </button>
+                }
             </div>
 
             <ConfirmDialog
-                    hidden={!showDeleteDialog}
+                    hidden={confirmAction !== "delete"}
                     className='error'
                     confirmBtnName={t("common.delete")}
                     confirmBtnClass='red-button'
                     onConfirm={ handleDeleteEvent }
-                    onCancel={ ()=>setShowDeleteDialog(false) }
+                    onCancel={ ()=>setConfirmAction("none") }
                 >
                     <div>
                         <h2 className='dialog-text'>{t("warning.deleting")}: <i>"{noteDetails.Title}"</i></h2>
-                        {show.value.noteID}
+                        {isOnlineNote
+                            ? <p className='dialog-text'>{t("note.confirm-delete-online")}</p>
+                            : show.value.noteID}
+                        {isSharedOnlineNote &&
+                            <p className='dialog-text'><b>{t("warning.share-stays-live")}</b></p>}
                         <p className='dialog-text'>{t("warning.are you sure")}</p>
                         <p className='dialog-text'><b>{t("warning.no-takebacks")}</b></p>
+                    </div>
+                </ConfirmDialog>
+
+            <ConfirmDialog
+                    hidden={confirmAction !== "unlink"}
+                    confirmBtnName={t("note.unlink")}
+                    onConfirm={ handleUnlinkEvent }
+                    onCancel={ ()=>setConfirmAction("none") }
+                >
+                    <div>
+                        <h2 className='dialog-text'>{t("note.unlink")}: <i>"{noteDetails.Title}"</i></h2>
+                        <p className='dialog-text'>{t("note.unlink-confirm")}</p>
+                        {isSharedOnlineNote &&
+                            <p className='dialog-text'><b>{t("warning.share-stays-live")}</b></p>}
                     </div>
                 </ConfirmDialog>
 

@@ -9,6 +9,7 @@ import {
     parseNoteIndex,
     removeFromNoteIndex,
     type NoteBadge,
+    type OnlineCache,
 } from "./online";
 
 export type NoteListItem = NoteResponse & {
@@ -119,5 +120,33 @@ export function clearOnlineCache(): void {
 
 export function clearPendingOnlineDeletes(): void {
     clearLocalStorage("pending-online-deletes");
+}
+
+/** True when a local note (or its index entry) already uses the given id. */
+export function localNoteIdOccupied(id: string): boolean {
+    if (getLocalStorage(id) !== "") return true;
+    return parseNoteIndex(getLocalStorage("note-index")).includes(id);
+}
+
+/**
+ * Ticket 11: restore an Online note as a Local note, preserving text and
+ * timestamps. The id is `L<created>` (created = created_at in seconds); when
+ * that id is occupied the current timestamp is used instead. Adds the note to
+ * the index and returns its Local id.
+ */
+export function restoreLocalNoteFromOnlineRecord(record: OnlineCache): string {
+    const createdDt = record.created_at / 1000;
+    const modifiedDt = record.modified_at / 1000;
+    let id = `L${createdDt}`;
+    if (localNoteIdOccupied(id)) {
+        id = `L${posixNow()}`;
+    }
+    setLocalStorage(id, `${createdDt};${modifiedDt};${base64(record.text)}`);
+    const ids = parseNoteIndex(getLocalStorage("note-index"));
+    if (!ids.includes(id)) {
+        ids.push(id);
+        setLocalStorage("note-index", ids.join(";"));
+    }
+    return id;
 }
 

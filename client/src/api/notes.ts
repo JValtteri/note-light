@@ -1,11 +1,16 @@
-import { ApiError, createNote, NoteConflictError, updateNote, type NoteDTO } from "./client";
+import { ApiError, createNote, deleteNoteOnline, NoteConflictError, updateNote, type NoteDTO } from "./client";
 import { rebaseWithFallback } from "../sync/rebase";
 import {
     loadOnlineNote,
     promoteLocalToOnlineRecord,
+    readPendingOnlineDeletes,
+    removeOnlineNote,
+    removeFromNoteIndex,
     saveOnlineNote,
+    writePendingOnlineDeletes,
     type OnlineCache,
 } from "./online";
+import { restoreLocalNoteFromOnlineRecord } from "./local";
 
 const pushLocks = new Map<string, Promise<void>>();
 
@@ -17,6 +22,14 @@ export type SaveOnlineResult =
     | { ok: true; record: OnlineCache }
     | { ok: false; kind: "conflict"; server: NoteDTO }
     | { ok: false; kind: "offline" | "error"; error: ApiError | Error };
+
+export type DeleteOnlineResult =
+    | { ok: true; queued: boolean }
+    | { ok: false; error: ApiError | Error };
+
+export type UnlinkResult =
+    | { ok: true; localId: string; queued: boolean }
+    | { ok: false; error: ApiError | Error };
 
 export function isConnectivityError(error: unknown): boolean {
     if (error instanceof ApiError) {
@@ -162,4 +175,105 @@ export async function saveOnlineNoteToServer(id: string): Promise<SaveOnlineResu
             }
         }
     });
+}
+
+export function queuePendingOnlineDelete(id: string): void {
+    const pending = readPendingOnlineDeletes();
+    if (!pending.includes(id)) {
+        pending.push(id);
+        writePendingOnlineDeletes(pending);
+    }
+}
+
+export function dequeuePendingOnlineDelete(id: string): void {
+    const pending = readPendingOnlineDeletes();
+    if (!pending.includes(id)) return;
+    writePendingOnlineDeletes(pending.filter((value) => value !== id));
+}
+
+/**
+ * Ticket 11: delete an Online note. The local record and index entry go first
+ * so the note leaves the list immediately; the id is queued in
+ * `pending-online-deletes` and the idempotent DELETE endpoint is called. On
+ * success (or a 404, meaning the server copy is already gone) the queue entry
+ * is cleared; on any other failure the entry stays queued and reconciliation
+ * suppresses the server note until the delete reaches the server.
+ */
+export async function deleteOnlineNote(id: string): Promise<DeleteOnlineResult> {
+    if (!id.startsWith("C")) {
+        return { ok: false, error: new Error(`Not an online note: ${id}`) };
+    }
+    removeOnlineNote(id);
+    removeFromNoteIndex(id);
+    queuePendingOnlineDelete(id);
+    try {
+        await deleteNoteOnline(id);
+        dequeuePendingOnlineDelete(id);
+        return { ok: true, queued: false };
+    } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+            // Idempotent delete: the server copy is already gone.
+            dequeuePendingOnlineDelete(id);
+            return { ok: true, queued: false };
+        }
+        // Offline or server failure: the queued delete is flushed on the next
+        // successful pull, so the note does not come back.
+        return { ok: true, queued: true };
+    }
+}
+
+/**
+ * Ticket 11: unlink an Online note — keep it on this device only. The server
+ * copy is deleted (idempotently); the note is restored as a Local note with
+ * the original `L<created>` id and preserved text and timestamps. When the
+ * server delete cannot reach the server, the id is queued so the server copy
+ * still dies on the next successful pull.
+ */
+export async function unlinkOnlineNote(id: string): Promise<UnlinkResult> {
+    if (!id.startsWith("C")) {
+        return { ok: false, error: new Error(`Not an online note: ${id}`) };
+    }
+    const record = loadOnlineNote(id);
+    if (!record) {
+        return { ok: false, error: new Error(`No online note: ${id}`) };
+    }
+    let queued = false;
+    try {
+        await deleteNoteOnline(id);
+        dequeuePendingOnlineDelete(id);
+    } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) {
+            queuePendingOnlineDelete(id);
+            queued = true;
+        }
+    }
+    // The Local copy always survives an unlink, with original timestamps.
+    const localId = restoreLocalNoteFromOnlineRecord(record);
+    removeOnlineNote(id);
+    removeFromNoteIndex(id);
+    return { ok: true, localId, queued };
+}
+
+/**
+ * Ticket 11: retry queued Online-note deletes (offline delete queue). Called
+ * after a successful pull proves connectivity. Stops at the first connectivity
+ * failure and keeps the remaining entries queued for the next trigger.
+ */
+export async function flushPendingOnlineDeletes(): Promise<void> {
+    for (const id of readPendingOnlineDeletes()) {
+        try {
+            await deleteNoteOnline(id);
+            dequeuePendingOnlineDelete(id);
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 404) {
+                dequeuePendingOnlineDelete(id);
+                continue;
+            }
+            if (isConnectivityError(error)) {
+                // Connectivity is down: keep the queue for the next trigger.
+                return;
+            }
+            // Other server errors keep the entry queued; try the next one.
+        }
+    }
 }

@@ -8,8 +8,10 @@ import Spinner from './components/Spinner/Spinner';
 import TitleBar from './components/TitleBar/TitleBar'
 import { resumeSession } from './components/common/utils';
 import { loadNoteListItems, type NoteListItem } from './api/local';
+import { clearNoteNotice, readNoteNotice } from './api/online';
 import { pullNotesFromServer, refreshOpenedNote } from './api/sync';
 import { installSyncTriggers } from './api/syncTriggers';
+import { useTranslation } from './context/TranslationContext';
 
 const EventList = lazy( () => import('./components/NoteList/NoteList'));
 const DetailCard = lazy(() => import('./components/DetailCard/DetailCard'));
@@ -29,14 +31,19 @@ const loadingEvents = signal(false);
 
 function App() {
     useSignals();
+    const { t } = useTranslation();
 
     const [errorVisible, setErrorVisible] = useState(false);
     const [serverError, setServerError] = useState("");
     const [events, setEvents] = useState(new Array<NoteListItem>());
+    // Ticket 11: one-shot notice (e.g. a dirty Online note orphaned after a
+    // remote delete). Shown once, then cleared.
+    const [notice, setNotice] = useState("");
     const pullInFlight = useRef<Promise<void> | null>(null);
 
     const refreshList = () => {
         setEvents(loadNoteListItems());
+        setNotice(readNoteNotice());
     };
 
     const pullAndRefresh = async (): Promise<void> => {
@@ -121,6 +128,11 @@ function App() {
                 { errorVisible &&
                     <Popup show={errorVisible} onHide={() => setErrorVisible(false)} className='error'>
                         {serverError}
+                    </Popup>
+                }
+                { notice !== "" &&
+                    <Popup show={notice !== ""} onHide={() => { clearNoteNotice(); setNotice(""); }} className='error'>
+                        <p>{t(notice)}</p>
                     </Popup>
                 }
             </Suspense>

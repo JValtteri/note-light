@@ -1,16 +1,18 @@
 import { ApiError, getNote, listNotes, type NoteDTO } from "./client";
-import { isConnectivityError } from "./notes";
+import { dequeuePendingOnlineDelete, flushPendingOnlineDeletes, isConnectivityError } from "./notes";
+import { restoreLocalNoteFromOnlineRecord } from "./local";
 import { rebaseWithFallback } from "../sync/rebase";
 import {
     addToNoteIndex,
     loadOnlineNote,
     onlineRecordFromServer,
+    ORPHAN_NOTICE_KEY,
     readNoteIndex,
     readPendingOnlineDeletes,
     removeFromNoteIndex,
     removeOnlineNote,
     saveOnlineNote,
-    writePendingOnlineDeletes,
+    writeNoteNotice,
     type OnlineCache,
 } from "./online";
 
@@ -20,12 +22,6 @@ export type PullResult = {
 
 function pendingDeleteSet(): Set<string> {
     return new Set(readPendingOnlineDeletes());
-}
-
-function clearPendingDelete(id: string): void {
-    const pending = readPendingOnlineDeletes();
-    if (!pending.includes(id)) return;
-    writePendingOnlineDeletes(pending.filter((value) => value !== id));
 }
 
 function upsertCleanRecord(remote: NoteDTO): boolean {
@@ -104,7 +100,13 @@ export function reconcilePulledNotes(remoteNotes: NoteDTO[]): PullResult {
     for (const remote of remoteNotes) {
         remoteIDs.add(remote.id);
         if (pending.has(remote.id)) {
-            // Ticket 11 owns delete queue behavior; suppress resurrection.
+            // Ticket 11: the delete is queued; suppress the server note so it
+            // does not come back, and drop any stale local copy.
+            if (loadOnlineNote(remote.id)) {
+                removeOnlineNote(remote.id);
+                removeFromNoteIndex(remote.id);
+                changed = true;
+            }
             continue;
         }
         if (upsertCleanRecord(remote)) changed = true;
@@ -114,17 +116,16 @@ export function reconcilePulledNotes(remoteNotes: NoteDTO[]): PullResult {
     for (const id of index) {
         if (!id.startsWith("C")) continue;
         if (remoteIDs.has(id)) continue;
-        const local = loadOnlineNote(id);
         if (pending.has(id)) {
-            // Ticket 11 owns pending delete completion semantics.
-            if (!local || !local.dirty) {
-                removeOnlineNote(id);
-                removeFromNoteIndex(id);
-                clearPendingDelete(id);
-                changed = true;
-            }
+            // Ticket 11: the delete intent is explicit; finish it locally and
+            // clear the queue entry once the server no longer has the note.
+            removeOnlineNote(id);
+            removeFromNoteIndex(id);
+            dequeuePendingOnlineDelete(id);
+            changed = true;
             continue;
         }
+        const local = loadOnlineNote(id);
         if (!local) {
             // Broken index entry; remove it.
             removeFromNoteIndex(id);
@@ -132,8 +133,13 @@ export function reconcilePulledNotes(remoteNotes: NoteDTO[]): PullResult {
             continue;
         }
         if (local.dirty) {
-            // Ticket 11 owns orphan conversion for dirty notes deleted remotely.
-            // Keep dirty local text.
+            // Ticket 11: a remote delete is final. The dirty local text
+            // survives as a Local orphan with a one-shot notice.
+            restoreLocalNoteFromOnlineRecord(local);
+            removeOnlineNote(id);
+            removeFromNoteIndex(id);
+            writeNoteNotice(ORPHAN_NOTICE_KEY);
+            changed = true;
             continue;
         }
         removeOnlineNote(id);
@@ -146,7 +152,10 @@ export function reconcilePulledNotes(remoteNotes: NoteDTO[]): PullResult {
 
 export async function pullNotesFromServer(): Promise<PullResult> {
     const remote = await listNotes();
-    return reconcilePulledNotes(remote);
+    const result = reconcilePulledNotes(remote);
+    // Connectivity is proven by the successful pull: flush queued deletes.
+    await flushPendingOnlineDeletes();
+    return result;
 }
 
 export function reconcileFetchedNote(remote: NoteDTO): PullResult {
@@ -159,7 +168,7 @@ export function reconcileFetchedNote(remote: NoteDTO): PullResult {
 export type OpenNoteResult =
     | { status: "ok"; changed: boolean }
     | { status: "not-found-clean"; changed: boolean }
-    | { status: "not-found-dirty"; changed: boolean }
+    | { status: "orphaned"; localId: string; changed: boolean }
     | { status: "offline" }
     | { status: "error"; error: unknown };
 
@@ -177,8 +186,13 @@ export async function refreshOpenedNote(id: string): Promise<OpenNoteResult> {
                 return { status: "not-found-clean", changed: true };
             }
             if (local.dirty) {
-                // Ticket 11 owns orphan conversion. Keep dirty local text.
-                return { status: "not-found-dirty", changed: false };
+                // Ticket 11: a remote delete is final. The dirty local text
+                // survives as a Local orphan with a one-shot notice.
+                const localId = restoreLocalNoteFromOnlineRecord(local);
+                removeOnlineNote(id);
+                removeFromNoteIndex(id);
+                writeNoteNotice(ORPHAN_NOTICE_KEY);
+                return { status: "orphaned", localId, changed: true };
             }
             removeOnlineNote(id);
             removeFromNoteIndex(id);
