@@ -48,6 +48,9 @@
         "error-generic": "Could not sign in. Try again.",
         "invite-hint": "Have an invite? Open the invite link from your Admin to create an account."
     },
+    "session": {
+        "revoked": "Your session has ended. Sign in again to sync your online notes."
+    },
     "setup": {
         "title": "First admin setup",
         "description": "Create the first Admin account for this Note Light instance. The setup link works once.",
@@ -95,7 +98,8 @@
         "no-takebacks": "This action is not reversible!",
         "changeing role": "Changeing: '{name}' to '{role}'",
         "are you sure": "Are you sure you want to do this?",
-        "share-stays-live": "This note is shared. The Share link stays live until the operation reaches the server."
+        "share-stays-live": "This note is shared. The Share link stays live until the operation reaches the server.",
+        "logout-unsynced": "You have unsynced changes. Signing out will discard them from this device. Sign out anyway?"
     },
     "Error: Authentication failed": "Authentication failed",
     "Username length must be at least 4 characters": "Username length must be at least 4 characters",

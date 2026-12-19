@@ -1,6 +1,30 @@
-import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 
-import { ApiError, getSession, listInvites, login, logout, mintAdminReset, mintInvite, redeemPasswordReset, registerWithInvite, revokeInvite, setupAdmin } from './client';
+import {
+    ApiError,
+    changeAdminUserRole,
+    changePassword,
+    createNote,
+    deleteAccount,
+    deleteAdminUser,
+    deleteNoteOnline,
+    fetchPublicNote,
+    getNote,
+    getSession,
+    listInvites,
+    listNotes,
+    listUsers,
+    login,
+    logout,
+    mintAdminReset,
+    mintInvite,
+    redeemPasswordReset,
+    registerWithInvite,
+    revokeInvite,
+    setSessionLossHandler,
+    setupAdmin,
+    updateNote,
+} from './client';
 
 const originalFetch = globalThis.fetch;
 
@@ -277,5 +301,116 @@ describe("redeemPasswordReset", () => {
         const apiError = thrown as ApiError;
         expect(apiError.status).toBe(410);
         expect(apiError.code).toBe("reset_expired");
+    });
+});
+
+function unauthorized401(): Response {
+    return new Response(JSON.stringify({ error: "unauthenticated", message: "Not signed in." }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+    });
+}
+
+function forbidden403(): Response {
+    return new Response(JSON.stringify({ error: "forbidden", message: "Admin access is required." }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+    });
+}
+
+describe("401 session-loss mapping", () => {
+    let lost: number;
+
+    beforeEach(() => {
+        lost = 0;
+        setSessionLossHandler(() => { lost++; });
+    });
+
+    afterEach(() => {
+        setSessionLossHandler(null);
+    });
+
+    const authenticatedCalls: Array<[string, () => Promise<unknown>]> = [
+        ["getSession", () => getSession()],
+        ["login", () => login("nobody", "wrong")],
+        ["logout", () => logout()],
+        ["changePassword", () => changePassword("old", "new")],
+        ["deleteAccount", () => deleteAccount("pw")],
+        ["listNotes", () => listNotes()],
+        ["getNote", () => getNote("C1")],
+        ["createNote", () => createNote("text", 1)],
+        ["updateNote", () => updateNote("C1", "text", 1)],
+        ["deleteNoteOnline", () => deleteNoteOnline("C1")],
+        ["mintInvite", () => mintInvite()],
+        ["listInvites", () => listInvites()],
+        ["revokeInvite", () => revokeInvite("i1")],
+        ["listUsers", () => listUsers()],
+        ["deleteAdminUser", () => deleteAdminUser("u1")],
+        ["changeAdminUserRole", () => changeAdminUserRole("u1", "admin")],
+        ["mintAdminReset", () => mintAdminReset("u1")],
+    ];
+
+    // getSession and login answer a 401 by design: the former is the quiet
+    // session probe (a first load with no session must stay quiet) and the
+    // latter is the credential check shown inline by the login dialog. Every
+    // other authenticated call must map its 401 to the session-loss handler.
+
+    test.each(authenticatedCalls)("%s: a 401 maps as designed", async (name, call) => {
+        mockFetch(unauthorized401());
+
+        if (name === "getSession") {
+            // Quiet 401: no handler, resolves null.
+            await expect(getSession()).resolves.toBeNull();
+            expect(lost).toBe(0);
+            return;
+        }
+        if (name === "login") {
+            // Inline credential error: no handler, throws ApiError.
+            await expect(call()).rejects.toThrow();
+            expect(lost).toBe(0);
+            return;
+        }
+
+        await expect(call()).rejects.toThrow();
+        expect(lost).toBe(1);
+    });
+
+    test("a 403 from an admin call is an authorization failure, not session loss", async () => {
+        mockFetch(forbidden403());
+        await expect(listUsers()).rejects.toThrow();
+        expect(lost).toBe(0);
+    });
+
+    test("unauthenticated endpoints never trigger the handler on a 401", async () => {
+        mockFetch(unauthorized401());
+
+        await expect(setupAdmin("token", "admin", "secret")).rejects.toThrow();
+        await expect(registerWithInvite("tok", "new", "secret")).rejects.toThrow();
+        await expect(redeemPasswordReset("tok", "secret")).rejects.toThrow();
+        expect(lost).toBe(0);
+    });
+
+    test("fetchPublicNote never sends credentials and never triggers the handler", async () => {
+        const mock = mockFetch(unauthorized401());
+
+        await expect(fetchPublicNote("tok")).rejects.toThrow();
+        expect(lost).toBe(0);
+        expect(mock).toHaveBeenCalledWith("/api/public/notes/tok", expect.objectContaining({
+            credentials: "omit",
+        }));
+    });
+
+    test("with no handler registered a 401 still throws the ApiError", async () => {
+        setSessionLossHandler(null);
+        mockFetch(unauthorized401());
+
+        let thrown: unknown;
+        try {
+            await listNotes();
+        } catch (error) {
+            thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(ApiError);
+        expect((thrown as ApiError).status).toBe(401);
     });
 });

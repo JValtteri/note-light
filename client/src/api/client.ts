@@ -47,12 +47,54 @@ async function errorFromResponse(response: Response): Promise<ApiError> {
     );
 }
 
+/**
+ * Ticket 12: a 401 from any authenticated call means the session is gone
+ * (revoked, expired or deleted). The app registers the handler once at
+ * startup: it purges the stale online state, opens the login dialog and shows
+ * the one-shot revoked-session notice. Passing null removes it.
+ */
+export type SessionLossHandler = () => void;
+
+let sessionLossHandler: SessionLossHandler | null = null;
+
+export function setSessionLossHandler(handler: SessionLossHandler | null): void {
+    sessionLossHandler = handler;
+}
+
+function notifySessionLost(): void {
+    if (sessionLossHandler) {
+        sessionLossHandler();
+    }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(path, {
         credentials: "same-origin",
         ...init,
     });
     if (!response.ok) {
+        throw await errorFromResponse(response);
+    }
+    if (response.status === 204) {
+        return undefined as T;
+    }
+    return await response.json() as T;
+}
+
+/**
+ * Ticket 12: request wrapper for the endpoints that carry the session cookie.
+ * A 401 first notifies the session-loss handler (purge + open login), then
+ * throws the ApiError as usual. All authenticated calls share this behavior.
+ */
+async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await fetch(path, {
+        credentials: "same-origin",
+        ...init,
+    });
+    if (!response.ok) {
+        if (response.status === 401) {
+            notifySessionLost();
+        }
         throw await errorFromResponse(response);
     }
     if (response.status === 204) {
@@ -89,12 +131,12 @@ export async function login(username: string, password: string): Promise<Session
 
 /** Delete the current session. The server clears the HttpOnly cookie. */
 export async function logout(): Promise<void> {
-    await request<void>("/api/auth/logout", { method: "POST" });
+    await authRequest<void>("/api/auth/logout", { method: "POST" });
 }
 
 /** Change the current user's password. Rotates current session and invalidates others. */
 export async function changePassword(current_password: string, new_password: string): Promise<void> {
-    await request<void>("/api/auth/password", {
+    await authRequest<void>("/api/auth/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ current_password, new_password }),
@@ -103,7 +145,7 @@ export async function changePassword(current_password: string, new_password: str
 
 /** Delete the current user's account after current-password confirmation. */
 export async function deleteAccount(password: string): Promise<void> {
-    await request<void>("/api/auth/account/delete", {
+    await authRequest<void>("/api/auth/account/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
@@ -171,38 +213,38 @@ export interface NoteDTO {
 
 /** Mint a single-use invite link. Admin only; the raw token is returned once. */
 export async function mintInvite(): Promise<CreatedInvite> {
-    return await request<CreatedInvite>("/api/admin/invites", {
+    return await authRequest<CreatedInvite>("/api/admin/invites", {
         method: "POST",
     });
 }
 
 /** List pending invites. Admin only; tokens are never included. */
 export async function listInvites(): Promise<Invite[]> {
-    return await request<Invite[]>("/api/admin/invites", {
+    return await authRequest<Invite[]>("/api/admin/invites", {
         method: "GET",
     });
 }
 
 /** Revoke a pending invite. Admin only. */
 export async function revokeInvite(id: string): Promise<void> {
-    await request<void>(`/api/admin/invites/${encodeURIComponent(id)}`, {
+    await authRequest<void>(`/api/admin/invites/${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
 }
 
 /** List users for the admin directory. Admin only. */
 export async function listUsers(): Promise<AdminUser[]> {
-    return await request<AdminUser[]>("/api/admin/users", { method: "GET" });
+    return await authRequest<AdminUser[]>("/api/admin/users", { method: "GET" });
 }
 
 /** Delete a user. Admin only; cannot delete self. */
 export async function deleteAdminUser(id: string): Promise<void> {
-    await request<void>(`/api/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+    await authRequest<void>(`/api/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /** Change a user's role. Admin only. */
 export async function changeAdminUserRole(id: string, role: "admin" | "user"): Promise<AdminUser> {
-    return await request<AdminUser>(`/api/admin/users/${encodeURIComponent(id)}/role`, {
+    return await authRequest<AdminUser>(`/api/admin/users/${encodeURIComponent(id)}/role`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role }),
@@ -216,7 +258,7 @@ export interface CreatedPasswordReset {
 
 /** Mint a one-hour single-use password reset link for a user. Admin only; the raw token is shown once. */
 export async function mintAdminReset(userId: string): Promise<CreatedPasswordReset> {
-    return await request<CreatedPasswordReset>(`/api/admin/users/${encodeURIComponent(userId)}/reset`, {
+    return await authRequest<CreatedPasswordReset>(`/api/admin/users/${encodeURIComponent(userId)}/reset`, {
         method: "POST",
     });
 }
@@ -246,11 +288,11 @@ export async function registerWithInvite(
 }
 
 export async function listNotes(): Promise<NoteDTO[]> {
-    return await request<NoteDTO[]>("/api/notes", { method: "GET" });
+    return await authRequest<NoteDTO[]>("/api/notes", { method: "GET" });
 }
 
 export async function getNote(id: string): Promise<NoteDTO> {
-    return await request<NoteDTO>(`/api/notes/${encodeURIComponent(id)}`, { method: "GET" });
+    return await authRequest<NoteDTO>(`/api/notes/${encodeURIComponent(id)}`, { method: "GET" });
 }
 
 export async function createNote(
@@ -258,7 +300,7 @@ export async function createNote(
     created_at: number,
     share?: boolean,
 ): Promise<NoteDTO> {
-    return await request<NoteDTO>("/api/notes", {
+    return await authRequest<NoteDTO>("/api/notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, created_at, ...(share === undefined ? {} : { share }) }),
@@ -290,6 +332,10 @@ export async function updateNote(
             ...(share === undefined ? {} : { share }),
         }),
     });
+    if (response.status === 401) {
+        // Ticket 12: session loss — purge stale online state, open login.
+        notifySessionLost();
+    }
     if (response.status === 409) {
         const serverNote = await response.json() as NoteDTO;
         throw new NoteConflictError(serverNote);
@@ -301,7 +347,7 @@ export async function updateNote(
 }
 
 export async function deleteNoteOnline(id: string): Promise<void> {
-    await request<void>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
+    await authRequest<void>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /** The public, owner-free shape of a shared note. */

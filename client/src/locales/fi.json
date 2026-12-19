@@ -48,6 +48,9 @@
         "error-generic": "Kirjautuminen epäonnistui. Yritä uudelleen.",
         "invite-hint": "Saitko kutsun? Avaa ylläpitäjän lähettämä kutsulinkki luodaksesi tilin."
     },
+    "session": {
+        "revoked": "Istuntosi on päättynyt. Kirjaudu uudelleen synkronoidaksesi verkossa tallennetut muistiinpanosi."
+    },
     "setup": {
         "title": "Ensimmäisen ylläpitäjän käyttöönotto",
         "description": "Luo tämän Note Light -instanssin ensimmäinen ylläpitäjätili. Asennuslinkki toimii vain kerran.",
@@ -95,7 +98,8 @@
         "no-takebacks": "Tätä ei voi peruuttaa!",
         "changeing role": "Muutetaan '{name}' rooliksi '{role}'",
         "are you sure": "Haluatko varmasti tehdä näin?",
-        "share-stays-live": "Tämä muistiinpano on jaettu. Jaettu linkki pysyy voimassa, kunnes toimitus saapuu palvelimelle."
+        "share-stays-live": "Tämä muistiinpano on jaettu. Jaettu linkki pysyy voimassa, kunnes toimitus saapuu palvelimelle.",
+        "logout-unsynced": "Sinulla on synkronoimattomia muutoksia. Uloskirjautuminen hylkää ne tältä laitteelta. Kirjaudu ulos silti?"
     },
     "Error: Authentication failed": "Tunnistautuminen epäonnistui",
     "Username length must be at least 4 characters": "Käyttäjänimen täytyy olla vähintään 4 merkkiä pitkä",

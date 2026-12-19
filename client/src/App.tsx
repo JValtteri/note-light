@@ -7,8 +7,10 @@ import { useSignals } from "@preact/signals-react/runtime";
 import Spinner from './components/Spinner/Spinner';
 import TitleBar from './components/TitleBar/TitleBar'
 import { resumeSession } from './components/common/utils';
+import { setSessionLossHandler } from './api/client';
 import { loadNoteListItems, type NoteListItem } from './api/local';
-import { clearNoteNotice, readNoteNotice } from './api/online';
+import { clearNoteNotice, readNoteNotice, writeNoteNotice } from './api/online';
+import { purgeSession, REVOKED_NOTICE_KEY } from './api/session';
 import { pullNotesFromServer, refreshOpenedNote } from './api/sync';
 import { installSyncTriggers } from './api/syncTriggers';
 import { useTranslation } from './context/TranslationContext';
@@ -76,6 +78,26 @@ function App() {
     };
 
     const updateNotesHandler = updateNotes(setEvents, user, pullAndRefresh);
+
+    // Ticket 12: a 401 from any authenticated call means the session is gone
+    // (revoked, expired or deleted). Purge the stale online state — Local
+    // notes survive — show the one-shot revoked-session notice and open login.
+    const handleSessionLoss = () => {
+        purgeSession();
+        writeNoteNotice(REVOKED_NOTICE_KEY);
+        user.value = { id: "", username: "", loggedIn: false, role: "" };
+        // Close account, editor and detail views.
+        show.value = { noteID: "none", view: "" };
+        showLogin.value = true;
+        setNotice(REVOKED_NOTICE_KEY);
+        // Reload the note list for the signed-out state.
+        requestedUpdate.value = !requestedUpdate.value;
+    };
+
+    useEffect(() => {
+        setSessionLossHandler(handleSessionLoss);
+        return () => setSessionLossHandler(null);
+    }, []);
 
     useEffect(() => {
         updateNotesHandler();
