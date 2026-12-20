@@ -78,6 +78,8 @@ func Server() {
 		log.Printf("Setup: %s", setupToken.URL(c.CONFIG.ORIGIN_URL))
 	}
 
+	// Secure cookies when the server terminates TLS itself, or when the public
+	// origin is HTTPS (TLS terminated by a reverse proxy in front of Note Light).
 	secureCookies := c.CONFIG.ENABLE_TLS || origin.Scheme == "https"
 
 	notesService := notes.NewService(st, notes.Config{

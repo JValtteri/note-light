@@ -47,7 +47,7 @@ echo "./logo.png"
 sudo chown "$NUSER":"$NGROUPNAME" logo.png
 
 echo -e "\n${green}Setup Complete${no_color}"
-echo -e "Customize the ${yellow}config.json${no_color} according to your preferences."
+echo -e "Customize the ${yellow}config.json${no_color} according to your preferences (set ${yellow}ORIGIN_URL${no_color} to your public https origin)."
 
 echo -e "\nStart the server with ${yellow}'run docker compose up'${no_color} and open the setup link printed in the server log to create the first admin."
 echo -e "Press ${yellow}D${no_color} to detach from the running container.\n"

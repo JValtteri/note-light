@@ -364,8 +364,31 @@ func TestSecureCookieOption(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if cookie := sessionCookie(t, rec); !cookie.Secure {
+	cookie := sessionCookie(t, rec)
+	if !cookie.Secure {
 		t.Fatal("expected Secure cookie when configured")
+	}
+	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" {
+		t.Fatalf("expected secure cookie to keep HttpOnly/SameSite=Lax/Path=/, got %+v", cookie)
+	}
+}
+
+func TestSecureCookieOptionClearsSecurely(t *testing.T) {
+	env := newTestEnv(t, func(opts *Options) {
+		opts.SecureCookies = true
+	})
+	setupCookie := setupTestAdmin(t, env)
+
+	logout := env.request(http.MethodPost, "/api/auth/logout", "", map[string]string{
+		"Cookie": sessionCookieName + "=" + setupCookie.Value,
+		"Origin": testOrigin,
+	})
+	if logout.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 on logout, got %d: %s", logout.Code, logout.Body.String())
+	}
+	cleared := sessionCookie(t, logout)
+	if !cleared.Secure || !cleared.HttpOnly || cleared.SameSite != http.SameSiteLaxMode || cleared.MaxAge != -1 {
+		t.Fatalf("expected cleared secure cookie, got %+v", cleared)
 	}
 }
 

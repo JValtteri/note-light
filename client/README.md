@@ -27,7 +27,7 @@ The frontend uses
 - `TypeScript`
 - `React`
 
-> Accounts and online/shared notes are designed but not implemented yet; see [the design](../docs/design/accounts-and-sharing.md).
+> Implements the accounts/online-notes/sharing design in [docs/design/accounts-and-sharing.md](../docs/design/accounts-and-sharing.md). The UI supports local notes, sign-in, promoting notes to online notes, sync/conflict handling, share links, and admin/self-service account flows.
 
 As a prerequasite you need to install
 - `node` for npm

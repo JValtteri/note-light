@@ -18,3 +18,5 @@ Preact Signals (c) 2022+ Preact Team, used under the MIT License.
 DOMPurify (c) 2025       Dr.-Ing. Mario Heiderich, Cure53, used under the Apache 2.0 License.
 MarkedJS (c) 2018+, (c) 2011-2018, Christopher Jeffrey, used under the MIT License.
 React, React-DOM (c)     Meta Platforms, Inc. and affiliates, used under the MIT License.
+
+Note: word-level three-way note merge (diff3) is implemented in this repository (`client/src/sync/merge.ts`); no third-party diff3 library dependency is bundled.

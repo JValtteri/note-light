@@ -2,7 +2,7 @@
 [![Backend Tests](https://github.com/JValtteri/note-light/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/JValtteri/note-light/actions/workflows/backend-tests.yml)
 ![Backend Coverage](https://github.com/JValtteri/note-light/blob/badges/.badges/main/backend-coverage-badge.svg)
 
-> **Current status:** first-admin setup, SQLite persistence and HttpOnly sessions are implemented. Login/logout, invites, password reset, online notes, note sync and sharing are designed in [docs/design/accounts-and-sharing.md](../docs/design/accounts-and-sharing.md) and are not implemented yet. This README describes the code as it exists today.
+> Implements the accounts/online-notes/sharing design in [docs/design/accounts-and-sharing.md](../docs/design/accounts-and-sharing.md). This README describes the server as implemented (first-admin setup, invite-only accounts, HttpOnly sessions, online notes, sync/conflict handling endpoints, and shared public links).
 
 ## Index
 
@@ -129,12 +129,21 @@ Setup: <ORIGIN_URL>/setup/<token>
 
 Open that link and choose the first Admin's username and password. The token is held in memory only, works once and dies when the server restarts. If an admin already exists, no setup link is printed. Setup creates a new admin even when regular users exist; it does not promote an existing user.
 
-The setup link is rate-limited and requires a same-origin request. Successful setup sets the `sessionKey` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when TLS is enabled or `ORIGIN_URL` is HTTPS, with `MAX_SESSION_AGE` as `Max-Age`. The client resumes the session through `GET /api/auth/session` and never reads the cookie itself.
+For recovery, start the server with `-recover-admin`: if an admin exists it prints a one-hour password-reset link for the oldest admin; if no admin exists it falls back to normal startup (setup link).
 
-Login/logout, invites, password reset, notes and sharing are not implemented yet; those routes return a JSON 404.
+The setup/auth endpoints are rate-limited and mutating requests require a same-origin `Origin`/`Sec-Fetch-Site` check plus JSON content type. Successful auth sets the `sessionKey` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when `ENABLE_TLS=true` or `ORIGIN_URL` is HTTPS, with `MAX_SESSION_AGE` as `Max-Age`. The client resumes the session through `GET /api/auth/session` and never reads the cookie itself.
+
+Implemented API areas: setup, login/logout/session, password change/reset, account deletion, admin users/invites/shares, owner-scoped notes, and public shared-note reads. Unknown `/api/*` paths return JSON 404 (never the SPA).
 
 ## Data persistence
 
 Server state lives in a single SQLite database at `DB_FILE_NAME` (default `./db/note-light.db`) under the writable `./db/` bind mount. The database uses WAL mode, `foreign_keys=ON` and a busy timeout on every connection. `PRAGMA user_version` tracks schema migrations, which run at startup.
 
-Back up with SQLite's backup mechanism or a stopped container, not a live file copy.
+Back up with SQLite's backup mechanism or a stopped container, not a live file copy:
+
+```sh
+sqlite3 ./db/note-light.db ".backup './db/note-light.db.backup'"
+# or: docker compose down && cp -a ./db ./db-backup-$(date +%F) && docker compose up
+```
+
+To restore, stop the server/container, replace `note-light.db` (and remove any stale `-wal`/`-shm` files), then start it again. Mount only `./db/` as writable; keep the container root read-only.
