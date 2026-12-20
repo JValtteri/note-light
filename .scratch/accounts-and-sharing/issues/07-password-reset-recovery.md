@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 — Self-service password change and User deletion.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Reset tokens are 256-bit, stored hashed, expire after one hour, and are single-use; the admin UI never exposes a stored token.
 - [ ] The reset endpoint validates the new password, updates the hash, invalidates all of that User's sessions, and does not log the User in; a failed validation leaves the token usable.

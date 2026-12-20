@@ -4,7 +4,7 @@
 
 **Blocked by:** 09 — Online note Sync across devices.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The detail view offers Delete and `Keep on this device only`, each with confirmation explaining the effect.
 - [ ] Online delete removes the local record and calls the idempotent delete endpoint; offline it queues in `pending-online-deletes`.

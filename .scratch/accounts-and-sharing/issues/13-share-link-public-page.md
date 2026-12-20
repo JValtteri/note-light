@@ -4,7 +4,7 @@
 
 **Blocked by:** 09 — Online note Sync across devices.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Share tokens are 256-bit, stored raw so the owner can copy the link from any device, and there is at most one per note.
 - [ ] Creating an Online note with the share flag returns the token; list and get return `shared` and `share_token` to the owner only.

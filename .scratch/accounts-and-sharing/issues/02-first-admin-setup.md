@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Groundwork: green baseline and dead-code removal.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] SQLite opens in WAL mode with `foreign_keys=ON` and a busy timeout on every connection; the v1 schema and migrations from the design are applied and `user_version` is managed.
 - [ ] Config validation checks `ORIGIN_URL` parseability, DB directory writability, sane Username/password limits, and an Argon2id parameter floor; the obsolete fields listed in the design are gone.

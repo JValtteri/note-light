@@ -4,7 +4,7 @@
 
 **Blocked by:** 11 — Delete, Unlink and orphaned Online notes.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The API layer maps a 401 from any authenticated call to purge plus open login; all authenticated calls share that behavior.
 - [ ] Logout attempts to flush pending edits and deletes; if unsynced work remains, a confirmation warns the User before the purge.

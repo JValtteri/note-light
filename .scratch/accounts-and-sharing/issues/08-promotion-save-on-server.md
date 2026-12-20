@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 — Password sign-in and sign-out.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The notes API supports list, get, create, update and delete, with JSON `snake_case` fields, millisecond timestamps, and the design's error format and status codes.
 - [ ] Create ignores any client-supplied ID, assigns `C<ms>-<userID>` from `created_at`, bumps by one millisecond on collision, sets `modified_at` to now and `revision` to 1.

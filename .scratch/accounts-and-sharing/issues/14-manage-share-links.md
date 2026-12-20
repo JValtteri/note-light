@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 — Admin User directory, roles and deletion; 13 — Share link creation and public page.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Update accepts a tri-state share field: omitted means unchanged, true means create the token if missing and return a new one, false means delete the token.
 - [ ] Un-ticking without saving changes nothing; un-ticking and saving kills the URL as soon as the save reaches the server.

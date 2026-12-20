@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 — Admin User directory, roles and deletion.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The password-change endpoint validates the current password, enforces the 4–120 character rule, rotates the current session and invalidates all other sessions, and returns a new cookie.
 - [ ] The account-deletion endpoint requires the current password, hard-deletes the User, cascades, and returns success; the client clears its auth state and closes the account view.

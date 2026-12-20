@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — First Admin via Setup link.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /api/auth/login` returns the User and expiry with a session cookie, rotates the session on every login, and returns a generic invalid-credentials message; it is rate-limited.
 - [ ] `POST /api/auth/logout` returns 204 and deletes the session; the title-bar logout action works.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 — Invite-only User registration.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The admin user list returns the fields above, with correct counts once notes and shares exist, and never includes note text.
 - [ ] Role changes validate `admin`/`user` and are Admin-only.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 09 — Online note Sync across devices.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The merge module uses token arrays that keep whitespace with the preceding token, so formatting survives a merge.
 - [ ] Unit fixtures pin disjoint edits, appends to the same line, same-word edits that conflict, one-sided deletions, whitespace-only changes, and an empty note.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 — Password sign-in and sign-out.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Invite tokens are 256-bit, stored hashed, single-use, expire after seven days, and are revocable; the admin list never returns a token.
 - [ ] Admin-only endpoints mint, list and revoke Invites; non-admins are forbidden; redemption is rate-limited like login.

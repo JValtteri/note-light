@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `go build ./...` and `go test ./...` pass.
 - [ ] Client `npm run test` compiles and passes; the obsolete email validation tests are removed or replaced, and jsdom is available where a test needs it.

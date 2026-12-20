@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 — Promotion: Save on server.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The client runs pull on exactly the design's triggers: app start, focus/visibility, `online`, after a successful online-note save, and on opening a note.
 - [ ] Pull adds clean remote records, updates clean records whose revision advanced, and removes clean cached records that are absent remotely.

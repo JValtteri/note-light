@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 — Session loss and logout purge; 14 — Revoking and re-creating Share links.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Compose mounts only the writable `./db/` directory at the SQLite location; the read-only root filesystem stays in place.
 - [ ] Docs cover SQLite backup and restore using the backup mechanism or a stopped container, plus `ORIGIN_URL` and TLS.
