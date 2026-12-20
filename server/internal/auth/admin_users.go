@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"log"
 
 	"github.com/JValtteri/note-light/server/internal/store"
 )
@@ -69,11 +70,32 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, targetID string) erro
 	if actorID == targetID {
 		return ErrSelfDelete
 	}
+	target, err := s.store.GetUserByID(ctx, targetID)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	lastAdmin := false
+	if target.Role == RoleAdmin {
+		admins, err := s.store.CountAdmins(ctx)
+		if err != nil {
+			return err
+		}
+		lastAdmin = admins == 1
+	}
+
 	if err := s.store.DeleteUser(ctx, targetID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return ErrUserNotFound
 		}
 		return err
+	}
+
+	if lastAdmin {
+		log.Printf("Warning: last admin deleted (user %s); instance is adminless until restart prints a setup link", target.Username)
 	}
 	return nil
 }
@@ -83,12 +105,34 @@ func (s *Service) ChangeUserRole(ctx context.Context, targetID, role string) (Ad
 	if role != RoleAdmin && role != RoleUser {
 		return AdminUser{}, ErrInvalidRole
 	}
+	target, err := s.store.GetUserByID(ctx, targetID)
+	if errors.Is(err, store.ErrNotFound) {
+		return AdminUser{}, ErrUserNotFound
+	}
+	if err != nil {
+		return AdminUser{}, err
+	}
+
+	lastAdminDemotion := false
+	if target.Role == RoleAdmin && role == RoleUser {
+		admins, err := s.store.CountAdmins(ctx)
+		if err != nil {
+			return AdminUser{}, err
+		}
+		lastAdminDemotion = admins == 1
+	}
+
 	if err := s.store.SetUserRole(ctx, targetID, role); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return AdminUser{}, ErrUserNotFound
 		}
 		return AdminUser{}, err
 	}
+
+	if lastAdminDemotion {
+		log.Printf("Warning: last admin demoted to user (user %s); instance is adminless until restart prints a setup link", target.Username)
+	}
+
 	users, err := s.ListUsers(ctx)
 	if err != nil {
 		return AdminUser{}, err
