@@ -265,3 +265,33 @@ func toNote(row store.Note) Note {
 		ShareToken: row.ShareToken,
 	}
 }
+
+// AdminShare is the admin-visible metadata for a shared note.
+type AdminShare struct {
+	NoteID    string
+	Username  string
+	CreatedAt int64
+}
+
+// ListShares returns shared-note metadata for the admin Shares tab. It never
+// includes share tokens or note text.
+func (s *Service) ListShares(ctx context.Context) ([]AdminShare, error) {
+	rows, err := s.store.ListShares(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AdminShare, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, AdminShare{NoteID: row.NoteID, Username: row.Username, CreatedAt: row.CreatedAt})
+	}
+	return out, nil
+}
+
+// RevokeShare deletes a share row, killing the public link while leaving the
+// note online. It is idempotent.
+func (s *Service) RevokeShare(ctx context.Context, noteID string) error {
+	// Ensure the note exists? Design: revoke deletes share row; note stays online.
+	// Idempotent delete of share row is enough; but a missing note means nothing to revoke.
+	// Keep idempotent behavior.
+	return s.store.DeleteShare(ctx, noteID)
+}

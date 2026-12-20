@@ -89,6 +89,8 @@ function noContentResponse(): Response {
     return new Response(null, { status: 204 });
 }
 
+
+
 function notFoundResponse(): Response {
     return new Response(JSON.stringify({ error: "not_found", message: "Note not found." }), {
         status: 404,
@@ -107,6 +109,40 @@ function queueFetch(responses: Response[]): jest.Mock {
 }
 
 describe("saveOnlineNoteToServer rebase on 409", () => {
+    test("sends tri-state share field only when provided", async () => {
+        seedRecord({ text: "hello", base_text: "hello", revision: 1, dirty: true });
+        const mock = queueFetch([
+            okResponse(serverNote({ text: "hello", revision: 2, shared: true, share_token: "tok" })),
+            okResponse(serverNote({ text: "hello", revision: 3, shared: false, share_token: null })),
+        ]);
+
+        await saveOnlineNoteToServer("C100-u1", true);
+        await (async () => {
+            // seed again for second call
+            const r = loadOnlineNote("C100-u1");
+            if (r) saveOnlineNote({ ...r, dirty: true, text: "hello2", base_text: "hello" });
+        })();
+        await saveOnlineNoteToServer("C100-u1", false);
+
+        const firstBody = JSON.parse((mock.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        const secondBody = JSON.parse((mock.mock.calls[1] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        expect(firstBody.share).toBe(true);
+        expect(secondBody.share).toBe(false);
+        expect(firstBody.base_revision).toBe(1);
+    });
+
+    test("omits share field when unchanged (undefined)", async () => {
+        seedRecord({ text: "hello", base_text: "hello", revision: 1, dirty: true });
+        const mock = queueFetch([
+            okResponse(serverNote({ text: "hello", revision: 2 })),
+        ]);
+
+        await saveOnlineNoteToServer("C100-u1");
+
+        const body = JSON.parse((mock.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1].body as string);
+        expect("share" in body).toBe(false);
+    });
+
     test("clean merge replaces the local text and pushes automatically", async () => {
         seedRecord({ text: "hello earth foo", base_text: "hello world foo", revision: 1 });
         const mock = queueFetch([
@@ -194,6 +230,22 @@ describe("saveOnlineNoteToServer rebase on 409", () => {
         const record = loadOnlineNote("C100-u1");
         expect(record?.dirty).toBe(true);
         expect(record?.offline).toBe(true);
+    });
+
+    test("offline unshare keeps the local record marked shared (link stays live until sync)", async () => {
+        seedRecord({ text: "hello", base_text: "hello", revision: 1, dirty: true, shared: true, share_token: "tok" });
+        globalThis.fetch = jest.fn(async () => { throw new TypeError("network down"); }) as unknown as typeof fetch;
+
+        const result = await saveOnlineNoteToServer("C100-u1", false);
+
+        expect(result.ok).toBe(false);
+        expect(result.ok === false && result.kind).toBe("offline");
+        const record = loadOnlineNote("C100-u1");
+        expect(record?.dirty).toBe(true);
+        expect(record?.offline).toBe(true);
+        // Share link stays live until the save reaches the server.
+        expect(record?.shared).toBe(true);
+        expect(record?.share_token).toBe("tok");
     });
 
     test("concurrent saves for one note are serialized", async () => {

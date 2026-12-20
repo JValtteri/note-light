@@ -50,10 +50,13 @@ function NoteEditor ({show, user, update}: Props) {
     const [dialogText, setDialogText] = useState("---nothing---");
     const [confiramtionDialogVisible, setConfirmationDialogVisible] = useState(false);
 
-    // Ticket 13: sharing a Local note. Ticking the box turns the primary
-    // action into "Save on server" (create + share in one request); a plain
-    // local Save never shares.
+    // Share tickbox. For a Local note, ticking turns the primary action into
+    // "Save on server" (create + share in one request). For an Online note the
+    // tickbox state is applied only when Save reaches the server (tri-state):
+    // un-ticking deletes the token, re-ticking mints a new token (old URL stays
+    // dead), leaving it unchanged keeps the current token.
     const [shareWithLink, setShareWithLink] = useState(false);
+    const [initialShared, setInitialShared] = useState(false);
 
     // Named input elements
     const dateInput  = document.getElementById("date");
@@ -65,9 +68,20 @@ function NoteEditor ({show, user, update}: Props) {
     useEffect( () => {
         setnoteID(show.value.noteID);
         setShareWithLink(false);
+        setInitialShared(false);
         if (show.value.noteID == "none") {
             clearForm();
-        } else if (show.value.noteID[0] == "L" || show.value.noteID[0] == "C") {
+        } else if (show.value.noteID[0] == "C") {
+            // Online note: show its current sharing state; edits apply on Save.
+            const online = loadOnlineNote(show.value.noteID);
+            if (online) {
+                setShareWithLink(online.shared);
+                setInitialShared(online.shared);
+                setNoteDetails(loadNoteById(show.value.noteID));
+            } else {
+                loadDetailsHandler();
+            }
+        } else if (show.value.noteID[0] == "L") {
             try {
                 setNoteDetails(loadNoteById(show.value.noteID));
             } catch {
@@ -125,12 +139,26 @@ function NoteEditor ({show, user, update}: Props) {
             };
             saveOnlineNote(next);
             setModifiedDt(msToSeconds(next.modified_at));
-            const pushed = await saveOnlineNoteToServer(noteID);
+
+            // Ticket 14: tri-state share — omit when unchanged, true to share,
+            // false to revoke. Un-ticking without saving never reaches here.
+            const shareChange: boolean | undefined =
+                shareWithLink === initialShared ? undefined : shareWithLink;
+            const pushed = await saveOnlineNoteToServer(noteID, shareChange);
             if (!pushed.ok && pushed.kind === "offline") {
                 // Keep dirty and mark offline (sync module owns badge).
                 const current = loadOnlineNote(noteID);
                 if (current) {
-                    saveOnlineNote({ ...current, dirty: true, offline: true });
+                    // Offline unshare: the link stays live until the save reaches
+                    // the server, so keep the local record marked shared and warn.
+                    if (shareChange === false) {
+                        saveOnlineNote({ ...current, dirty: true, offline: true, shared: true });
+                        setShareWithLink(true);
+                        setDialogText(t("warning.share-stays-live"));
+                        setConfirmationDialogVisible(true);
+                    } else {
+                        saveOnlineNote({ ...current, dirty: true, offline: true });
+                    }
                 }
             }
             if (!pushed.ok && pushed.kind === "conflict") {
@@ -140,9 +168,14 @@ function NoteEditor ({show, user, update}: Props) {
                 const current = loadOnlineNote(noteID);
                 if (current) {
                     setNoteText(current.text);
+                    // Conflict response carries current server share state; reflect it.
+                    setShareWithLink(current.shared);
+                    setInitialShared(current.shared);
                 }
             }
             if (pushed.ok) {
+                setInitialShared(pushed.record.shared);
+                setShareWithLink(pushed.record.shared);
                 // Trigger: after a successful online-note save.
                 try {
                     await pullNotesFromServer();
@@ -230,6 +263,7 @@ function NoteEditor ({show, user, update}: Props) {
     };
 
     const canSaveOnServer = user.value.loggedIn && (noteID === "none" || noteID.startsWith("L"));
+    const isOnlineNote = noteID.startsWith("C");
 
     return (
         <>
@@ -276,7 +310,7 @@ function NoteEditor ({show, user, update}: Props) {
                         </button>
                     )}
                 </div>
-                {canSaveOnServer && (
+                {(canSaveOnServer || (isOnlineNote && user.value.loggedIn)) && (
                     <label className="share-tickbox">
                         <input
                             type="checkbox"

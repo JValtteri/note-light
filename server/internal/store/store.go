@@ -644,3 +644,36 @@ WHERE sh.token = ?`, token).Scan(&text, &modifiedAt)
 	}
 	return text, modifiedAt, err
 }
+
+// AdminShare is the admin-visible metadata for a shared note. It never carries
+// the share token or the note text.
+type AdminShare struct {
+	NoteID    string
+	Username  string
+	CreatedAt int64
+}
+
+// ListShares returns shared-note metadata for the admin Shares tab, ordered by
+// most recent share first. It never includes tokens or note text.
+func (s *Store) ListShares(ctx context.Context) ([]AdminShare, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT sh.note_id, u.username, sh.created_at
+FROM shares sh
+JOIN notes n ON n.id = sh.note_id
+JOIN users u ON u.id = n.user_id
+ORDER BY sh.created_at DESC, sh.note_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	shares := []AdminShare{}
+	for rows.Next() {
+		var sh AdminShare
+		if err := rows.Scan(&sh.NoteID, &sh.Username, &sh.CreatedAt); err != nil {
+			return nil, err
+		}
+		shares = append(shares, sh)
+	}
+	return shares, rows.Err()
+}

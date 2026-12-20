@@ -168,7 +168,13 @@ export async function saveOnlineNoteToServer(id: string, share?: boolean): Promi
                 if (isConnectivityError(error)) {
                     const current = loadOnlineNote(id);
                     if (current) {
-                        saveOnlineNote({ ...current, offline: true });
+                        // Offline unshare: the link stays live until the save reaches
+                        // the server, so keep the local record marked shared.
+                        if (share === false) {
+                            saveOnlineNote({ ...current, offline: true, shared: true });
+                        } else {
+                            saveOnlineNote({ ...current, offline: true });
+                        }
                     }
                     return { ok: false, kind: "offline", error: toError(error) };
                 }

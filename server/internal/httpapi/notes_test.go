@@ -258,3 +258,70 @@ func sessionUserID(t *testing.T, env *testEnv, cookie *http.Cookie) string {
 	}
 	return session.User.ID
 }
+
+func TestNoteShareTriStateLifecycle(t *testing.T) {
+	env := newTestEnv(t, nil)
+	cookie := setupTestAdmin(t, env)
+	headers := sameOriginJSON()
+	headers["Cookie"] = sessionCookieName + "=" + cookie.Value
+
+	created := createNoteForTestWithBody(t, env, headers, `{"text":"hello","created_at":1765791234567,"share":true}`)
+	if !created.Shared || created.ShareToken == nil {
+		t.Fatalf("expected shared create: %+v", created)
+	}
+	oldToken := *created.ShareToken
+
+	// Omitted share leaves token unchanged.
+	rec := env.request(http.MethodPut, "/api/notes/"+created.ID,
+		`{"text":"hello2","base_revision":1}`, headers)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update: %d %s", rec.Code, rec.Body.String())
+	}
+	updated := decodeNote(t, rec)
+	if !updated.Shared || updated.ShareToken == nil || *updated.ShareToken != oldToken || updated.Revision != 2 {
+		t.Fatalf("omitted share should keep token: %+v", updated)
+	}
+
+	// Unshare (false) kills URL.
+	rec = env.request(http.MethodPut, "/api/notes/"+created.ID,
+		`{"text":"hello3","base_revision":2,"share":false}`, headers)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("unshare: %d %s", rec.Code, rec.Body.String())
+	}
+	unshared := decodeNote(t, rec)
+	if unshared.Shared || unshared.ShareToken != nil {
+		t.Fatalf("expected unshared: %+v", unshared)
+	}
+	pub := env.request(http.MethodGet, "/api/public/notes/"+oldToken, "", nil)
+	if pub.Code != http.StatusNotFound {
+		t.Fatalf("old token should be dead, got %d", pub.Code)
+	}
+
+	// Re-share mints a new token; old stays dead.
+	rec = env.request(http.MethodPut, "/api/notes/"+created.ID,
+		`{"text":"hello4","base_revision":3,"share":true}`, headers)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reshare: %d %s", rec.Code, rec.Body.String())
+	}
+	reshared := decodeNote(t, rec)
+	if !reshared.Shared || reshared.ShareToken == nil || *reshared.ShareToken == oldToken {
+		t.Fatalf("expected new token: %+v old=%s", reshared, oldToken)
+	}
+	pub = env.request(http.MethodGet, "/api/public/notes/"+oldToken, "", nil)
+	if pub.Code != http.StatusNotFound {
+		t.Fatalf("old token should stay dead after reshare, got %d", pub.Code)
+	}
+	pub = env.request(http.MethodGet, "/api/public/notes/"+*reshared.ShareToken, "", nil)
+	if pub.Code != http.StatusOK {
+		t.Fatalf("new token should work, got %d: %s", pub.Code, pub.Body.String())
+	}
+}
+
+func createNoteForTestWithBody(t *testing.T, env *testEnv, headers map[string]string, body string) noteResponse {
+	t.Helper()
+	rec := env.request(http.MethodPost, "/api/notes", body, headers)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create note: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	return decodeNote(t, rec)
+}

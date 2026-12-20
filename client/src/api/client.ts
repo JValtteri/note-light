@@ -190,17 +190,6 @@ export interface AdminUser {
     pending_invite_count: number;
 }
 
-export interface AdminUser {
-    id: string;
-    username: string;
-    role: string;
-    created_at: number;
-    last_login_at: number | null;
-    note_count: number;
-    shared_count: number;
-    pending_invite_count: number;
-}
-
 export interface NoteDTO {
     id: string;
     text: string;
@@ -261,6 +250,23 @@ export async function mintAdminReset(userId: string): Promise<CreatedPasswordRes
     return await authRequest<CreatedPasswordReset>(`/api/admin/users/${encodeURIComponent(userId)}/reset`, {
         method: "POST",
     });
+}
+
+/** Admin share metadata. Never includes the token or note text. */
+export interface AdminShare {
+    note_id: string;
+    username: string;
+    created_at: number;
+}
+
+/** List shared-note metadata for the admin Shares tab. Admin only. */
+export async function listAdminShares(): Promise<AdminShare[]> {
+    return await authRequest<AdminShare[]>("/api/admin/shares", { method: "GET" });
+}
+
+/** Revoke a share link while leaving the note online. Admin only. */
+export async function revokeAdminShare(noteId: string): Promise<void> {
+    await authRequest<void>(`/api/admin/shares/${encodeURIComponent(noteId)}`, { method: "DELETE" });
 }
 
 /** Redeem a password reset token by setting a new password. Does not sign the user in. */

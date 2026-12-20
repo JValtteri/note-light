@@ -166,3 +166,72 @@ func TestDeleteIsIdempotent(t *testing.T) {
 		t.Fatalf("expected deleted note to be gone, got %v", err)
 	}
 }
+
+func TestShareTriStateLifecycle(t *testing.T) {
+	service, _ := testService(t, 4096)
+	ctx := context.Background()
+
+	created, err := service.Create(ctx, "user-a", "hello", createdAt, nil)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if created.Shared || created.ShareToken != nil {
+		t.Fatalf("new note should not be shared: %+v", created)
+	}
+
+	// share omitted -> unchanged
+	updated, err := service.Update(ctx, "user-a", created.ID, "hello", 1, nil)
+	if err != nil {
+		t.Fatalf("Update omitted share: %v", err)
+	}
+	if updated.Shared || updated.ShareToken != nil || updated.Revision != 2 {
+		t.Fatalf("omitted share should be unchanged: %+v", updated)
+	}
+
+	// share true mints token
+	shared, err := service.Update(ctx, "user-a", created.ID, "hello", 2, boolPtr(true))
+	if err != nil {
+		t.Fatalf("Update share true: %v", err)
+	}
+	if !shared.Shared || shared.ShareToken == nil || *shared.ShareToken == "" {
+		t.Fatalf("expected token: %+v", shared)
+	}
+	firstToken := *shared.ShareToken
+
+	// share true when already shared keeps token
+	kept, err := service.Update(ctx, "user-a", created.ID, "hello again", 3, boolPtr(true))
+	if err != nil {
+		t.Fatalf("Update share true again: %v", err)
+	}
+	if kept.ShareToken == nil || *kept.ShareToken != firstToken {
+		t.Fatalf("expected same token, got %+v (first %s)", kept, firstToken)
+	}
+
+	// share false revokes
+	revoked, err := service.Update(ctx, "user-a", created.ID, "hello again", 4, boolPtr(false))
+	if err != nil {
+		t.Fatalf("Update share false: %v", err)
+	}
+	if revoked.Shared || revoked.ShareToken != nil {
+		t.Fatalf("expected unshared: %+v", revoked)
+	}
+	if _, err := service.PublicNote(ctx, firstToken); !errors.Is(err, notes.ErrNotFound) {
+		t.Fatalf("revoked token should be dead, got %v", err)
+	}
+
+	// re-share mints a new token; old stays dead
+	reshared, err := service.Update(ctx, "user-a", created.ID, "hello again", 5, boolPtr(true))
+	if err != nil {
+		t.Fatalf("Update reshare: %v", err)
+	}
+	if reshared.ShareToken == nil || *reshared.ShareToken == firstToken {
+		t.Fatalf("expected new token, got %+v (old %s)", reshared, firstToken)
+	}
+	if _, err := service.PublicNote(ctx, firstToken); !errors.Is(err, notes.ErrNotFound) {
+		t.Fatalf("old token should stay dead, got %v", err)
+	}
+	pub, err := service.PublicNote(ctx, *reshared.ShareToken)
+	if err != nil || pub.Text != "hello again" {
+		t.Fatalf("new token should resolve: %+v %v", pub, err)
+	}
+}

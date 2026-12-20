@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, listInvites, mintInvite, revokeInvite, type Invite } from '../../api/client';
 import { useTranslation } from '../../context/TranslationContext';
+import SharesTab from './SharesTab';
 import UsersTab from './UsersTab';
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
     currentUserId: string;
 }
 
-type Tab = "invites" | "users";
+type Tab = "invites" | "users" | "shares";
 
 function AdminPanel({ active, currentUserId }: Props) {
     const { t } = useTranslation();
@@ -78,10 +79,13 @@ function AdminPanel({ active, currentUserId }: Props) {
             <div className="tabs admin-tabs">
                 <button className={tab === "invites" ? "selected" : ""} onClick={() => setTab("invites")}>{t("admin.invites")}</button>
                 <button className={tab === "users" ? "selected" : ""} onClick={() => setTab("users")}>{t("admin.users")}</button>
+                <button className={tab === "shares" ? "selected" : ""} onClick={() => setTab("shares")}>{t("admin.shares")}</button>
             </div>
 
             {tab === "users" ? (
                 <UsersTab active={active && tab === "users"} currentUserId={currentUserId} />
+            ) : tab === "shares" ? (
+                <SharesTab active={active && tab === "shares"} />
             ) : (
                 <>
                     <div className="invite-actions">
