@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "@preact/signals-react": "^3.3.0",
-    "dompurify": "^3.3.3",
-    "marked": "^18.0.0",
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5"
+    "dompurify": "^3.4.5",
+    "marked": "^18.0.2",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6"
   },
   "devDependencies": {
     "@eslint/js": "^9.33.0",
@@ -27,11 +27,11 @@
     "@vitejs/plugin-react": "^5.2.0",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^5.2.0",
-    "eslint-plugin-react-refresh": "^0.4.26",
+    "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
     "jest": "^30.3.0",
-    "jest-environment-jsdom": "^30.3.0",
-    "ts-jest": "^29.4.9",
+    "jest-environment-jsdom": "^30.4.1",
+    "ts-jest": "^29.4.11",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.1",
     "vite": "^7.3.2"
