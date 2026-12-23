@@ -49,7 +49,7 @@ function UserListView({active, setShowPopup, setPopupMessage}: Props) {
     }
 
     const handleAdminDeleteUserRequest = async (adminPassword: string) => {
-        let resp = null;
+        let resp;
         try {
             resp = await adminDeleteUser(targetClient.Email, adminPassword);
             if (resp.Success) {
@@ -67,7 +67,7 @@ function UserListView({active, setShowPopup, setPopupMessage}: Props) {
     }
 
     const handleChangeRoleRequest = async (adminPassword: string) => {
-        let resp = null;
+        let resp;
         try {
             resp = await changeUserRole(targetClient.Email, newRole, adminPassword);
             if (resp.Success) {
