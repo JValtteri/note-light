@@ -217,6 +217,10 @@ function NoteEditor ({show, user, update}: Props) {
                 createdSeconds = createdDt || posixNow();
                 editLocalNote(noteText, createdSeconds, localId);
             } else {
+                // Online note: the tickbox tri-state is applied by the ordinary
+                // save path, which pushes {text, base_revision, share?} to the
+                // server. Never silently drop the save.
+                await saveLocal();
                 return;
             }
             const createdAtMs = secondsToMs(createdSeconds);
@@ -295,7 +299,11 @@ function NoteEditor ({show, user, update}: Props) {
                 <textarea id="event-desctiption" value={noteText} onChange={e => setNoteText(e.target.value)} required></textarea>
 
                 <div className="buttons editor-buttons">
-                    {shareWithLink ? (
+                    {/* Only a not-yet-online note turns the primary action into
+                        "Save on server" (create + share in one request). An
+                        Online note applies the tickbox through its ordinary
+                        Save, which pushes the tri-state share change. */}
+                    {shareWithLink && !isOnlineNote ? (
                         <button id="save-server" className="selected" onClick={ () => void handleSaveOnServer(true) }>
                             {t("note.save-on-server")}
                         </button>
