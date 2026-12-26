@@ -1,10 +1,10 @@
 module github.com/JValtteri/note-light/server
 
-go 1.25.0
+go 1.26.0
 
 require (
 	golang.org/x/crypto v0.52.0
-	golang.org/x/text v0.37.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.46.1
 )
 
